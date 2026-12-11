@@ -1,5 +1,5 @@
 start: migrate-db-dev
-    COMPOSE_PROJECT_NAME=gratheon docker compose -f docker-compose.dev.yml up --build
+    COMPOSE_PROJECT_NAME=gratheon fnox exec -- docker compose -f docker-compose.dev.yml up --build
 
 stop:
     COMPOSE_PROJECT_NAME=gratheon docker compose -f docker-compose.dev.yml down
@@ -7,29 +7,17 @@ stop:
 develop:
     ./scripts/update-version.sh
     # go run github.com/99designs/gqlgen generate
-    NATIVE=1 ENV_ID=dev go run *.go
+    ENV_ID=dev fnox -P native exec -- go run *.go
 
 update:
     go get -u all
 
 migrate-db-dev:
     go install github.com/pressly/goose/v3/cmd/goose@latest
-    DSN=$(jq -r '.db_dsn_migrate' config/config.dev.json); \
-        GOOSE="$(go env GOPATH)/bin/goose"; \
-        echo "$DSN"; \
-        if ! "$GOOSE" -dir migrations postgres "$DSN" up; then \
-            ALT_DSN=$(echo "$DSN" | sed 's/@postgres:5432/@127.0.0.1:5432/'); \
-            if [ "$ALT_DSN" != "$DSN" ]; then \
-                echo "migration with docker hostname failed, retrying via host port mapping"; \
-                echo "$ALT_DSN"; \
-                "$GOOSE" -dir migrations postgres "$ALT_DSN" up; \
-            else \
-                exit 1; \
-            fi; \
-        fi
+    fnox -P native exec -- sh -c '"$(go env GOPATH)/bin/goose" -dir migrations postgres "$DB_DSN_MIGRATE" up'
 
 migrate-db-dev-container:
-    COMPOSE_PROJECT_NAME=gratheon docker compose -f docker-compose.dev.yml run --rm swarm-api sh -lc 'go install github.com/pressly/goose/v3/cmd/goose@latest && DSN=$(jq -r ".db_dsn_migrate" config/config.dev.json) && echo "$DSN" && $(go env GOPATH)/bin/goose -dir migrations postgres "$DSN" up'
+    COMPOSE_PROJECT_NAME=gratheon fnox exec -- docker compose -f docker-compose.dev.yml run --rm swarm-api sh -lc 'go install github.com/pressly/goose/v3/cmd/goose@latest && $(go env GOPATH)/bin/goose -dir migrations postgres "$DB_DSN_MIGRATE" up'
 
 build:
     ./scripts/update-version.sh

@@ -7,6 +7,15 @@ services:
     tty: true
     environment:
       ENV_ID: dev
+      DB_DSN: ${DB_DSN:-}
+      DB_DSN_MIGRATE: ${DB_DSN_MIGRATE:-}
+      DB_MAX_OPEN_CONNS: ${DB_MAX_OPEN_CONNS:-}
+      DB_MAX_IDLE_CONNS: ${DB_MAX_IDLE_CONNS:-}
+      REDIS_ADDRESS: ${REDIS_ADDRESS:-}
+      REDIS_PASS: ${REDIS_PASS:-}
+      SCHEMA_REGISTRY_URL: ${SCHEMA_REGISTRY_URL:-}
+      SELF_URL: ${SELF_URL:-}
+      JWT_KEY: ${JWT_KEY:-}
       SERVICE_NAME: swarm-api
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4318}
       OTEL_SERVICE_NAME: swarm-api

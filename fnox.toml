@@ -1,0 +1,21 @@
+[providers.age]
+type = "age"
+recipients = ["age168mvwjr972lfcd7wxcacky0htln8ue7gzzvr30m8ptu3rzp3cd8szlu4yf"]
+
+[secrets]
+DB_DSN = { default = "postgres://test:test@postgres:5432/swarm_api?sslmode=disable" }
+DB_DSN_MIGRATE = { default = "postgres://test:test@postgres:5432/swarm_api?sslmode=disable" }
+DB_MAX_OPEN_CONNS = { default = "6" }
+DB_MAX_IDLE_CONNS = { default = "2" }
+REDIS_ADDRESS = { default = "redis:6379" }
+REDIS_PASS = { default = "pass" }
+SCHEMA_REGISTRY_URL = { default = "http://gql-schema-registry:3000" }
+SELF_URL = { default = "swarm-api:8100" }
+JWT_KEY = { provider = "age", value = "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBIclYzR2crVEc3czA3cVliT05UYzQxc3FTejhKRWJ5SmZvR0lOUTFrWjNrCi95ZUNzV2xJOVB6R1RERDZlSFdDbEthMzlSRForTXp1WkIvL1J4S3YyVUEKLT4gUV91OmNXdC1ncmVhc2UgIiEgTjg9IyBNYkQpa1IKclJISGJEOHVUamJjcmJBSmMyaTJZd1hrM3JiTDkwRW02VFUvN2lNMmpYSXhBZlYxOVNQRTQ5SEgybkpMLzZYNApxT29VTGpSaXovWEZiSUdHaWk4WjNsbUpNRXZvYmR6MG5XakF5cFJ6MlRZYi9BNXdOVE9PTkh3Z1JPVjBLbXBuCjJ3Ci0tLSBBS3VhdmZ1SHo0NTY0eXQzZlpCWGdGOW84bE53UHFoRUhUQ2daOUk2N1lVCvYLWM028TpJFSCNgkoJuQ2AxY5wdZ18Bi4YDednZ+vW5EoKKXJXPGf9lql7s0aar7TjABViJ/STpRYdlCsAQx67V41meenPgvxEru657LNlcQMN/Z/QMzsxZIpApKrbCg==", description = "HS256 key shared with user-cycle and other services" }
+
+[profiles.native.secrets]
+DB_DSN = { default = "postgres://test:test@127.0.0.1:5432/swarm_api?sslmode=disable" }
+DB_DSN_MIGRATE = { default = "postgres://test:test@127.0.0.1:5432/swarm_api?sslmode=disable" }
+REDIS_ADDRESS = { default = "127.0.0.1:6379" }
+SCHEMA_REGISTRY_URL = { default = "http://127.0.0.1:6001" }
+SELF_URL = { default = "host.docker.internal:8100" }

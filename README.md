@@ -28,11 +28,28 @@ just migrate-db-dev
 ## Development
 Based on [gqlgen](https://gqlgen.com/getting-started/).
 
+Dev config lives in `fnox.toml` and is passed to the service as env vars (`DB_DSN`, `JWT_KEY`, ...).
+Secrets there are encrypted with [age](https://github.com/FiloSottile/age), so the file is committed.
+
+One-time setup on a new machine:
 ```
-cp config/config.example.json config/config.dev.json
-just start
+mise use -g fnox age
+mkdir -p ~/.config/fnox
+# copy the team age private key into ~/.config/fnox/age.txt (or export FNOX_AGE_KEY=AGE-SECRET-KEY-...)
+chmod 600 ~/.config/fnox/age.txt
+fnox check
+```
+
+Run:
+```
+just start      # docker compose, uses the default fnox profile (docker hostnames)
+just develop    # go run on the host, uses the "native" fnox profile (127.0.0.1)
 just setup-git-hooks
 ```
+
+Env vars override `config/config.<ENV_ID>.json`, which is still read if present (prod, monorepo e2e).
+To add or change a secret: `fnox set NAME --provider age`.
+To add a team member: add their age public key to `recipients` in `fnox.toml` and run `fnox reencrypt`.
 
 To re-generate graphql -> go resolvers, run: 
 ```

@@ -1,27 +1,35 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
+
 	"github.com/spf13/viper"
 )
 
 func readConfig() {
-	configFileName :="config." + os.Getenv("ENV_ID")
+	viper.AutomaticEnv()
 
-	if os.Getenv("NATIVE") == "1"{
+	configFileName := "config." + os.Getenv("ENV_ID")
+	if os.Getenv("NATIVE") == "1" {
 		configFileName = "config.native"
 	}
 
+	viper.SetConfigName(configFileName)
+	viper.SetConfigType("json")
 	viper.AddConfigPath("./config")
-	viper.SetConfigName(configFileName) // name of config file (without extension)
-	viper.SetConfigType("json")   // REQUIRED if the config file does not have the extension in the name
-	viper.AddConfigPath(".")      // path to look for the config file in
+	viper.AddConfigPath(".")
 
-	viper.SafeWriteConfig()
-
-	err := viper.ReadInConfig() // Find and read the config file
-	if err != nil {             // Handle errors reading the config file
-		panic(fmt.Errorf("Fatal error config file: %s \n", err))
+	err := viper.ReadInConfig()
+	var notFound viper.ConfigFileNotFoundError
+	if errors.As(err, &notFound) {
+		if viper.GetString("db_dsn") == "" {
+			panic(fmt.Errorf("no %s.json and no DB_DSN env var: run via `fnox exec -- ...` (see README)", configFileName))
+		}
+		return
+	}
+	if err != nil {
+		panic(fmt.Errorf("fatal error config file: %w", err))
 	}
 }
