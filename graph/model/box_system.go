@@ -2,7 +2,7 @@ package model
 
 import (
 	"database/sql"
-	"errors"
+	"github.com/Gratheon/swarm-api/publicerror"
 	"strconv"
 	"strings"
 
@@ -86,7 +86,7 @@ func (r *BoxSystem) ResolveForCreate(requestedID *string) (int, error) {
 func (r *BoxSystem) Create(name string) (*BoxSystem, error) {
 	trimmed := strings.TrimSpace(name)
 	if trimmed == "" {
-		return nil, errors.New("name is required")
+		return nil, publicerror.New("name is required")
 	}
 
 	var ownedCount int
@@ -100,7 +100,7 @@ func (r *BoxSystem) Create(name string) (*BoxSystem, error) {
 		return nil, err
 	}
 	if ownedCount >= 5 {
-		return nil, errors.New("maximum 5 box systems allowed")
+		return nil, publicerror.New("maximum 5 box systems allowed")
 	}
 
 	tx := r.Db.MustBegin()
@@ -242,7 +242,7 @@ func (r *BoxSystem) GetOwnedByID(id int) (*BoxSystem, error) {
 func (r *BoxSystem) Rename(id string, name string) (*BoxSystem, error) {
 	trimmed := strings.TrimSpace(name)
 	if trimmed == "" {
-		return nil, errors.New("name is required")
+		return nil, publicerror.New("name is required")
 	}
 
 	var row struct {
@@ -266,7 +266,7 @@ func (r *BoxSystem) Rename(id string, name string) (*BoxSystem, error) {
 
 	if !row.UserID.Valid {
 		if !row.IsDefault {
-			return nil, errors.New("box system is not editable")
+			return nil, publicerror.New("box system is not editable")
 		}
 
 		var existingOwnedDefaultID int
@@ -364,7 +364,7 @@ func (r *BoxSystem) Deactivate(id string, replacementSystemID *string) (bool, er
 		return false, err
 	}
 	if isDefault {
-		return false, errors.New("default box system cannot be deactivated")
+		return false, publicerror.New("default box system cannot be deactivated")
 	}
 
 	replacementID := strings.TrimSpace(func() string {
@@ -387,10 +387,10 @@ func (r *BoxSystem) Deactivate(id string, replacementSystemID *string) (bool, er
 			return false, err
 		}
 		if replacementExists == 0 {
-			return false, errors.New("replacement box system not found")
+			return false, publicerror.New("replacement box system not found")
 		}
 		if replacementID == id {
-			return false, errors.New("replacement box system must be different")
+			return false, publicerror.New("replacement box system must be different")
 		}
 	}
 
@@ -409,7 +409,7 @@ func (r *BoxSystem) Deactivate(id string, replacementSystemID *string) (bool, er
 	}
 	if hivesUsingSystem > 0 && replacementID == "" {
 		tx.Rollback()
-		return false, errors.New("replacement box system is required for active hives using this system")
+		return false, publicerror.New("replacement box system is required for active hives using this system")
 	}
 	if hivesUsingSystem > 0 {
 		_, err = tx.Exec(`
@@ -469,7 +469,7 @@ func (r *BoxSystem) Deactivate(id string, replacementSystemID *string) (bool, er
 func (r *BoxSystem) SetBoxProfileSource(systemID string, boxSourceSystemID *string) (bool, error) {
 	targetID := strings.TrimSpace(systemID)
 	if targetID == "" {
-		return false, errors.New("system id is required")
+		return false, publicerror.New("system id is required")
 	}
 
 	var isDefault bool
@@ -482,13 +482,13 @@ func (r *BoxSystem) SetBoxProfileSource(systemID string, boxSourceSystemID *stri
 		LIMIT 1
 	`, targetID, r.UserID)
 	if err == sql.ErrNoRows {
-		return false, errors.New("box system not found")
+		return false, publicerror.New("box system not found")
 	}
 	if err != nil {
 		return false, err
 	}
 	if isDefault {
-		return false, errors.New("default box system profile cannot be changed")
+		return false, publicerror.New("default box system profile cannot be changed")
 	}
 
 	sourceID := strings.TrimSpace(func() string {
@@ -528,14 +528,14 @@ func (r *BoxSystem) SetBoxProfileSource(systemID string, boxSourceSystemID *stri
 		return false, err
 	}
 	if sourceVisible == 0 {
-		return false, errors.New("box source system not found")
+		return false, publicerror.New("box source system not found")
 	}
 
 	visited := map[string]bool{targetID: true}
 	current := sourceID
 	for current != "" {
 		if visited[current] {
-			return false, errors.New("box profile source relationship would create a cycle")
+			return false, publicerror.New("box profile source relationship would create a cycle")
 		}
 		visited[current] = true
 

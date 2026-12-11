@@ -1,7 +1,7 @@
 package model
 
 import (
-	"fmt"
+	"github.com/Gratheon/swarm-api/publicerror"
 	"strings"
 
 	"github.com/jmoiron/sqlx"
@@ -65,10 +65,10 @@ func (r *BoxSpec) SetDimensionsBySystemAndType(
 ) (bool, error) {
 	targetSystemID := strings.TrimSpace(systemID)
 	if targetSystemID == "" {
-		return false, fmt.Errorf("system id is required")
+		return false, publicerror.Errorf("system id is required")
 	}
 	if boxType != BoxTypeDeep && boxType != BoxTypeSuper && boxType != BoxTypeLargeHorizontalSection {
-		return false, fmt.Errorf("box type is not configurable")
+		return false, publicerror.Errorf("box type is not configurable")
 	}
 
 	args := []*int{
@@ -82,14 +82,14 @@ func (r *BoxSpec) SetDimensionsBySystemAndType(
 	}
 	for _, value := range args {
 		if value != nil && *value < 0 {
-			return false, fmt.Errorf("dimensions must be non-negative")
+			return false, publicerror.Errorf("dimensions must be non-negative")
 		}
 	}
 	if internalWidthMM != nil && frameWidthMM != nil && *frameWidthMM > *internalWidthMM {
-		return false, fmt.Errorf("frame width cannot be greater than section internal width")
+		return false, publicerror.Errorf("frame width cannot be greater than section internal width")
 	}
 	if internalHeightMM != nil && frameHeightMM != nil && *frameHeightMM > *internalHeightMM {
-		return false, fmt.Errorf("frame height cannot be greater than section internal height")
+		return false, publicerror.Errorf("frame height cannot be greater than section internal height")
 	}
 
 	result, err := r.Db.NamedExec(`
@@ -130,7 +130,7 @@ func (r *BoxSpec) SetDimensionsBySystemAndType(
 		return false, err
 	}
 	if affected == 0 {
-		return false, fmt.Errorf("box spec not found")
+		return false, publicerror.Errorf("box spec not found")
 	}
 	return true, nil
 }

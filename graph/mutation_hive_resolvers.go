@@ -2,8 +2,8 @@ package graph
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"github.com/Gratheon/swarm-api/publicerror"
 	"strconv"
 	"strings"
 	"time"
@@ -192,7 +192,7 @@ func (r *mutationResolver) MarkHiveAsCollapsed(ctx context.Context, id string, c
 		parsedCollapseDate, err = time.Parse("2006-01-02", collapseDate)
 		if err != nil {
 			logger.ErrorWithContext(ctx, "Invalid collapseDate format: "+err.Error())
-			return nil, errors.New("Invalid collapseDate format, must be RFC3339 or YYYY-MM-DD")
+			return nil, publicerror.New("Invalid collapseDate format, must be RFC3339 or YYYY-MM-DD")
 		}
 	}
 
@@ -216,7 +216,7 @@ func (r *mutationResolver) SplitHive(ctx context.Context, sourceHiveID string, q
 	uid := ctx.Value("userID").(string)
 
 	if len(frameIds) == 0 || len(frameIds) > 10 {
-		return nil, errors.New("must select between 1 and 10 frames to split")
+		return nil, publicerror.New("must select between 1 and 10 frames to split")
 	}
 
 	validQueenActions := map[string]bool{
@@ -225,7 +225,7 @@ func (r *mutationResolver) SplitHive(ctx context.Context, sourceHiveID string, q
 		"no_queen":       true,
 	}
 	if !validQueenActions[queenAction] {
-		return nil, errors.New("invalid queenAction. Must be: new_queen, take_old_queen, or no_queen")
+		return nil, publicerror.New("invalid queenAction. Must be: new_queen, take_old_queen, or no_queen")
 	}
 
 	hiveModel := &model.Hive{
@@ -244,7 +244,7 @@ func (r *mutationResolver) SplitHive(ctx context.Context, sourceHiveID string, q
 		return nil, err
 	}
 	if sourceHive == nil {
-		return nil, errors.New("source hive not found")
+		return nil, publicerror.New("source hive not found")
 	}
 
 	newHive, err := hiveModel.Split(sourceHiveID, sourceHive.ApiaryID)
@@ -260,7 +260,7 @@ func (r *mutationResolver) SplitHive(ctx context.Context, sourceHiveID string, q
 
 	if queenAction == "new_queen" {
 		if queenName == nil || *queenName == "" {
-			return nil, errors.New("queenName is required when queenAction is new_queen")
+			return nil, publicerror.New("queenName is required when queenAction is new_queen")
 		}
 		_, err = familyModel.CreateForHive(newHive.ID, queenName, nil, nil, nil)
 		if err != nil {
@@ -279,7 +279,7 @@ func (r *mutationResolver) SplitHive(ctx context.Context, sourceHiveID string, q
 		logger.Info("Found " + strconv.Itoa(len(families)) + " queen(s) in source hive " + sourceHiveID)
 
 		if len(families) == 0 {
-			return nil, errors.New("source hive has no queen to take")
+			return nil, publicerror.New("source hive has no queen to take")
 		}
 
 		oldQueen := families[0]
@@ -335,7 +335,7 @@ func (r *mutationResolver) JoinHives(ctx context.Context, sourceHiveID string, t
 		"target_queen_kept": true,
 	}
 	if !validMergeTypes[mergeType] {
-		return nil, errors.New("invalid merge type")
+		return nil, publicerror.New("invalid merge type")
 	}
 
 	hiveModel := &model.Hive{
@@ -349,7 +349,7 @@ func (r *mutationResolver) JoinHives(ctx context.Context, sourceHiveID string, t
 		return nil, err
 	}
 	if sourceHive == nil {
-		return nil, errors.New("source hive not found")
+		return nil, publicerror.New("source hive not found")
 	}
 
 	targetHive, err := hiveModel.Get(targetHiveID)
@@ -358,7 +358,7 @@ func (r *mutationResolver) JoinHives(ctx context.Context, sourceHiveID string, t
 		return nil, err
 	}
 	if targetHive == nil {
-		return nil, errors.New("target hive not found")
+		return nil, publicerror.New("target hive not found")
 	}
 
 	boxModel := &model.Box{

@@ -1,8 +1,8 @@
 package model
 
 import (
-	"errors"
 	"fmt"
+	"github.com/Gratheon/swarm-api/publicerror"
 	"strconv"
 	"strings"
 	"time"
@@ -245,14 +245,14 @@ func (r *Calendar) Payload(input CalendarInput) (*CalendarPayload, error) {
 func clampCalendarRange(fromRaw string, toRaw string, now time.Time) (time.Time, time.Time, bool, error) {
 	from, err := parseCalendarTime(fromRaw)
 	if err != nil {
-		return time.Time{}, time.Time{}, false, fmt.Errorf("invalid calendar from date: %w", err)
+		return time.Time{}, time.Time{}, false, publicerror.New("invalid calendar from date")
 	}
 	to, err := parseCalendarTime(toRaw)
 	if err != nil {
-		return time.Time{}, time.Time{}, false, fmt.Errorf("invalid calendar to date: %w", err)
+		return time.Time{}, time.Time{}, false, publicerror.New("invalid calendar to date")
 	}
 	if to.Before(from) {
-		return time.Time{}, time.Time{}, false, errors.New("calendar to date must be after from date")
+		return time.Time{}, time.Time{}, false, publicerror.New("calendar to date must be after from date")
 	}
 
 	minFrom := now.AddDate(-calendarRangeCapYears, 0, 0)
@@ -276,7 +276,7 @@ func clampCalendarRange(fromRaw string, toRaw string, now time.Time) (time.Time,
 
 func parseCalendarTime(value string) (time.Time, error) {
 	if value == "" {
-		return time.Time{}, errors.New("empty date")
+		return time.Time{}, publicerror.New("empty date")
 	}
 	layouts := []string{time.RFC3339Nano, time.RFC3339, "2006-01-02 15:04:05", "2006-01-02"}
 	var lastErr error
@@ -307,7 +307,7 @@ func calendarSourceSet(sourceTypes []CalendarItemSourceType) (map[CalendarItemSo
 	set := map[CalendarItemSourceType]bool{}
 	for _, sourceType := range sourceTypes {
 		if !sourceType.IsValid() {
-			return nil, fmt.Errorf("unsupported calendar source type %q", sourceType)
+			return nil, publicerror.Errorf("unsupported calendar source type %q", sourceType)
 		}
 		set[sourceType] = true
 	}

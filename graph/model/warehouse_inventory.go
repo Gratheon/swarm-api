@@ -3,6 +3,7 @@ package model
 import (
 	"database/sql"
 	"fmt"
+	"github.com/Gratheon/swarm-api/publicerror"
 	"strconv"
 	"strings"
 
@@ -200,7 +201,7 @@ func (r *WarehouseInventory) UpsertByKey(itemKey string, count int) (*WarehouseI
 		specIDStr := strings.TrimPrefix(itemKey, warehouseItemKeyPrefixFrameSpec)
 		specID, err := strconv.Atoi(specIDStr)
 		if err != nil || specID <= 0 {
-			return nil, fmt.Errorf("invalid frame spec key: %s", itemKey)
+			return nil, publicerror.Errorf("invalid frame spec key: %s", itemKey)
 		}
 
 		tx := r.Db.MustBegin()
@@ -233,7 +234,7 @@ func (r *WarehouseInventory) UpsertByKey(itemKey string, count int) (*WarehouseI
 		return nil, fmt.Errorf("updated item not found: %s", itemKey)
 	}
 
-	return nil, fmt.Errorf("unsupported warehouse inventory key: %s", itemKey)
+	return nil, publicerror.Errorf("unsupported warehouse inventory key: %s", itemKey)
 }
 
 func (r *WarehouseInventory) UpdateFrameSpecByDelta(frameSpecID int, delta int) (*WarehouseInventoryItem, error) {
@@ -301,7 +302,7 @@ func (r *WarehouseInventory) StatsByKey(itemKey string) (*WarehouseInventoryStat
 		specIDStr := strings.TrimPrefix(itemKey, warehouseItemKeyPrefixFrameSpec)
 		specID, err := strconv.Atoi(specIDStr)
 		if err != nil || specID <= 0 {
-			return nil, fmt.Errorf("invalid frame spec key: %s", itemKey)
+			return nil, publicerror.Errorf("invalid frame spec key: %s", itemKey)
 		}
 
 		var availableCount int
@@ -370,22 +371,22 @@ func (r *WarehouseInventory) StatsByKey(itemKey string) (*WarehouseInventoryStat
 		}, nil
 	}
 
-	return nil, fmt.Errorf("unsupported warehouse inventory key: %s", itemKey)
+	return nil, publicerror.Errorf("unsupported warehouse inventory key: %s", itemKey)
 }
 
 func parseBoxInventoryKey(itemKey string) (WarehouseModuleType, *int, error) {
 	if !strings.HasPrefix(itemKey, warehouseItemKeyPrefixBox) {
-		return "", nil, fmt.Errorf("invalid box inventory key: %s", itemKey)
+		return "", nil, publicerror.Errorf("invalid box inventory key: %s", itemKey)
 	}
 	payload := strings.TrimPrefix(itemKey, warehouseItemKeyPrefixBox)
 	parts := strings.Split(payload, warehouseItemKeySystemDelimiter)
 	if len(parts) > 2 {
-		return "", nil, fmt.Errorf("invalid box inventory key: %s", itemKey)
+		return "", nil, publicerror.Errorf("invalid box inventory key: %s", itemKey)
 	}
 
 	moduleType := WarehouseModuleType(strings.TrimSpace(parts[0]))
 	if !moduleType.IsValid() {
-		return "", nil, fmt.Errorf("invalid box module type: %s", parts[0])
+		return "", nil, publicerror.Errorf("invalid box module type: %s", parts[0])
 	}
 
 	if len(parts) == 1 {
@@ -394,7 +395,7 @@ func parseBoxInventoryKey(itemKey string) (WarehouseModuleType, *int, error) {
 
 	systemID, err := strconv.Atoi(parts[1])
 	if err != nil || systemID <= 0 {
-		return "", nil, fmt.Errorf("invalid box system id in key: %s", itemKey)
+		return "", nil, publicerror.Errorf("invalid box system id in key: %s", itemKey)
 	}
 	return moduleType, &systemID, nil
 }
