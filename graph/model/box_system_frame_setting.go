@@ -2,9 +2,9 @@ package model
 
 import (
 	"database/sql"
-	"github.com/Gratheon/swarm-api/publicerror"
 	"strings"
 
+	"github.com/Gratheon/swarm-api/publicerror"
 	"github.com/jmoiron/sqlx"
 )
 

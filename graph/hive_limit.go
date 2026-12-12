@@ -2,10 +2,10 @@ package graph
 
 import (
 	"context"
-	"github.com/Gratheon/swarm-api/publicerror"
 	"strings"
 
 	"github.com/Gratheon/swarm-api/graph/model"
+	"github.com/Gratheon/swarm-api/publicerror"
 )
 
 var hiveLimitByBillingPlan = map[string]int{

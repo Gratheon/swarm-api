@@ -2,11 +2,11 @@ package model
 
 import (
 	"fmt"
-	"github.com/Gratheon/swarm-api/publicerror"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Gratheon/swarm-api/publicerror"
 	"github.com/jmoiron/sqlx"
 )
 

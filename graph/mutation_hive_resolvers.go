@@ -3,13 +3,13 @@ package graph
 import (
 	"context"
 	"fmt"
-	"github.com/Gratheon/swarm-api/publicerror"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/Gratheon/log-lib-go"
+	logger "github.com/Gratheon/log-lib-go"
 	"github.com/Gratheon/swarm-api/graph/model"
+	"github.com/Gratheon/swarm-api/publicerror"
 	"github.com/Gratheon/swarm-api/redisPubSub"
 )
 

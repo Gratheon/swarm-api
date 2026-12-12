@@ -3,8 +3,8 @@ package model
 import (
 	"database/sql"
 	"encoding/json"
-	"github.com/Gratheon/swarm-api/publicerror"
 
+	"github.com/Gratheon/swarm-api/publicerror"
 	"github.com/jmoiron/sqlx"
 )
 
