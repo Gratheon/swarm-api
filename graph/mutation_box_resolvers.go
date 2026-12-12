@@ -2,11 +2,11 @@ package graph
 
 import (
 	"context"
-	"errors"
 	"strings"
 
-	"github.com/Gratheon/log-lib-go"
+	logger "github.com/Gratheon/log-lib-go"
 	"github.com/Gratheon/swarm-api/graph/model"
+	"github.com/Gratheon/swarm-api/publicerror"
 )
 
 // AddBox is the resolver for the addBox field.
@@ -23,7 +23,7 @@ func (r *mutationResolver) AddBox(ctx context.Context, hiveID string, position i
 		return nil, err
 	}
 	if hive != nil && strings.EqualFold(hive.HiveType, model.HiveTypeNucleus.String()) {
-		return nil, errors.New("nucleus hives are monolithic and do not support adding extra sections")
+		return nil, publicerror.New("nucleus hives are monolithic and do not support adding extra sections")
 	}
 
 	boxModel := &model.Box{
@@ -73,10 +73,10 @@ func (r *mutationResolver) UpdateBoxHoleCount(ctx context.Context, id string, ho
 		return false, err
 	}
 	if box == nil {
-		return false, errors.New("box not found")
+		return false, publicerror.New("box not found")
 	}
 	if box.Type != model.BoxTypeGate {
-		return false, errors.New("hole count can only be updated for gate boxes")
+		return false, publicerror.New("hole count can only be updated for gate boxes")
 	}
 
 	return boxModel.UpdateHoleCount(id, holeCount)
@@ -96,10 +96,10 @@ func (r *mutationResolver) UpdateBoxRoofStyle(ctx context.Context, id string, ro
 		return false, err
 	}
 	if box == nil {
-		return false, errors.New("box not found")
+		return false, publicerror.New("box not found")
 	}
 	if box.Type != model.BoxTypeRoof {
-		return false, errors.New("roof style can only be updated for roof boxes")
+		return false, publicerror.New("roof style can only be updated for roof boxes")
 	}
 
 	return boxModel.UpdateRoofStyle(id, roofStyle)

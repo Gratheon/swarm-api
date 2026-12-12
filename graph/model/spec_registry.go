@@ -5,10 +5,11 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/Gratheon/swarm-api/publicerror"
 	"github.com/jmoiron/sqlx"
 )
 
-var errNoCompatibleFrameSpec = errors.New("frame type is not compatible with target box specification")
+var errNoCompatibleFrameSpec = publicerror.New("frame type is not compatible with target box specification")
 
 type boxSpecLookupRow struct {
 	BoxSystemID int `db:"box_system_id"`

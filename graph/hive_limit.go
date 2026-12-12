@@ -2,10 +2,10 @@ package graph
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/Gratheon/swarm-api/graph/model"
+	"github.com/Gratheon/swarm-api/publicerror"
 )
 
 var hiveLimitByBillingPlan = map[string]int{
@@ -51,7 +51,7 @@ func enforceHiveCreationLimit(ctx context.Context, hiveModel *model.Hive) error 
 	billingPlan := getBillingPlanFromContext(ctx)
 	hiveLimit := getHiveLimitForBillingPlan(billingPlan)
 	if activeHiveCount >= hiveLimit {
-		return fmt.Errorf("hive limit reached for %s plan (%d)", billingPlan, hiveLimit)
+		return publicerror.Errorf("hive limit reached for %s plan (%d)", billingPlan, hiveLimit)
 	}
 	return nil
 }

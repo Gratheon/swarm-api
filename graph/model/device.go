@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Gratheon/swarm-api/publicerror"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 )
@@ -103,7 +104,7 @@ func (r *Device) resolveOptionalHiveID(hiveID *string) (*int, error) {
 	err = r.Db.Get(&exists, "SELECT id FROM hives WHERE id=$1 AND user_id=$2 AND active=TRUE LIMIT 1", hiveIDInt, r.UserID)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, errors.New("hive not found")
+			return nil, publicerror.New("hive not found")
 		}
 		return nil, err
 	}
@@ -135,7 +136,7 @@ func (r *Device) resolveOptionalBoxID(boxID *string) (*int, *int, error) {
 	err = r.Db.Get(&box, "SELECT id, hive_id FROM boxes WHERE id=$1 AND user_id=$2 AND active=TRUE LIMIT 1", boxIDInt, r.UserID)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, nil, errors.New("box not found")
+			return nil, nil, publicerror.New("box not found")
 		}
 		return nil, nil, err
 	}
@@ -156,7 +157,7 @@ func (r *Device) resolveAssociationIDs(hiveID *string, boxID *string) (*int, *in
 
 	if resolvedBoxID != nil {
 		if resolvedHiveID != nil && *resolvedHiveID != *boxHiveID {
-			return nil, nil, errors.New("selected box does not belong to selected hive")
+			return nil, nil, publicerror.New("selected box does not belong to selected hive")
 		}
 		resolvedHiveID = boxHiveID
 	}

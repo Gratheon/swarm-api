@@ -3,8 +3,8 @@ package model
 import (
 	"database/sql"
 	"encoding/json"
-	"errors"
 
+	"github.com/Gratheon/swarm-api/publicerror"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -51,7 +51,7 @@ func (r *HiveLog) ensureHiveOwnership(hiveID string) error {
 		return err
 	}
 	if count == 0 {
-		return errors.New("hive not found")
+		return publicerror.New("hive not found")
 	}
 	return nil
 }
@@ -177,7 +177,7 @@ func (r *HiveLog) Update(id string, input HiveLogUpdateInput) (*HiveLog, error) 
 		r.UserID,
 	)
 	if err == sql.ErrNoRows {
-		return nil, errors.New("hive log not found")
+		return nil, publicerror.New("hive log not found")
 	}
 	if err != nil {
 		return nil, err

@@ -2,9 +2,9 @@ package model
 
 import (
 	"database/sql"
-	"fmt"
 	"strings"
 
+	"github.com/Gratheon/swarm-api/publicerror"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -50,10 +50,10 @@ func (r *BoxSystemFrameSetting) SetFrameSource(systemID string, boxType BoxType,
 	targetSystemID := strings.TrimSpace(systemID)
 	sourceSystemID := strings.TrimSpace(frameSourceSystemID)
 	if targetSystemID == "" || sourceSystemID == "" {
-		return false, fmt.Errorf("system ids are required")
+		return false, publicerror.Errorf("system ids are required")
 	}
 	if boxType != BoxTypeDeep && boxType != BoxTypeSuper && boxType != BoxTypeLargeHorizontalSection {
-		return false, fmt.Errorf("box type is not configurable for frame compatibility")
+		return false, publicerror.Errorf("box type is not configurable for frame compatibility")
 	}
 
 	var targetOwned int
@@ -68,7 +68,7 @@ func (r *BoxSystemFrameSetting) SetFrameSource(systemID string, boxType BoxType,
 		return false, err
 	}
 	if targetOwned == 0 {
-		return false, fmt.Errorf("target box system not found")
+		return false, publicerror.Errorf("target box system not found")
 	}
 
 	var sourceVisible int
@@ -83,7 +83,7 @@ func (r *BoxSystemFrameSetting) SetFrameSource(systemID string, boxType BoxType,
 		return false, err
 	}
 	if sourceVisible == 0 {
-		return false, fmt.Errorf("frame source system not found")
+		return false, publicerror.Errorf("frame source system not found")
 	}
 
 	tx := r.Db.MustBegin()
@@ -170,7 +170,7 @@ func (r *BoxSystemFrameSetting) SetFrameSource(systemID string, boxType BoxType,
 	}
 	if len(sourceFrameSpecIDs) == 0 {
 		tx.Rollback()
-		return false, fmt.Errorf("source box system has no compatible frame specs for selected box type")
+		return false, publicerror.Errorf("source box system has no compatible frame specs for selected box type")
 	}
 
 	_, err = tx.Exec(`

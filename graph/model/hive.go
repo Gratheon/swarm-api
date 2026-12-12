@@ -2,11 +2,11 @@ package model
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/Gratheon/swarm-api/publicerror"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -230,7 +230,7 @@ func (r *Hive) Update(id string, notes *string, hiveNumber *int, FamilyID *strin
 
 		if existingHiveID.Valid {
 			tx.Rollback()
-			return errors.New("hive number already in use by another hive")
+			return publicerror.New("hive number already in use by another hive")
 		}
 	}
 
