@@ -35,6 +35,7 @@ func setupTestDB(t *testing.T) *sqlx.DB {
 }
 
 func cleanupTestData(t *testing.T, db *sqlx.DB, userID string) {
+	db.Exec("DELETE FROM calendar_events WHERE user_id=$1", userID)
 	db.Exec("DELETE FROM hive_logs WHERE user_id=$1", userID)
 	db.Exec("DELETE FROM inspections WHERE user_id=$1", userID)
 	db.Exec("DELETE FROM treatments WHERE user_id=$1", userID)

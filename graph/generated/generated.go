@@ -269,6 +269,7 @@ type ComplexityRoot struct {
 		AddApiary                            func(childComplexity int, apiary model.ApiaryInput) int
 		AddApiaryObstacle                    func(childComplexity int, apiaryID string, obstacle model.ApiaryObstacleInput) int
 		AddBox                               func(childComplexity int, hiveID string, position int, color *string, typeArg model.BoxType, holeCount *int) int
+		AddCalendarEvent                     func(childComplexity int, event model.CalendarEventInput) int
 		AddDevice                            func(childComplexity int, device model.DeviceInput) int
 		AddFrame                             func(childComplexity int, boxID string, typeArg string, position int) int
 		AddHive                              func(childComplexity int, hive model.HiveInput) int
@@ -287,6 +288,7 @@ type ComplexityRoot struct {
 		DeactivateFrame                      func(childComplexity int, id string) int
 		DeactivateHive                       func(childComplexity int, id string) int
 		DeleteApiaryObstacle                 func(childComplexity int, id string) int
+		DeleteCalendarEvent                  func(childComplexity int, id string) int
 		DeleteHiveLog                        func(childComplexity int, id string) int
 		DeleteWarehouseQueen                 func(childComplexity int, familyID string) int
 		JoinHives                            func(childComplexity int, sourceHiveID string, targetHiveID string, mergeType string) int
@@ -492,6 +494,8 @@ type MutationResolver interface {
 	AddHiveLog(ctx context.Context, log model.HiveLogInput) (*model.HiveLog, error)
 	UpdateHiveLog(ctx context.Context, id string, log model.HiveLogUpdateInput) (*model.HiveLog, error)
 	DeleteHiveLog(ctx context.Context, id string) (bool, error)
+	AddCalendarEvent(ctx context.Context, event model.CalendarEventInput) (*model.CalendarItem, error)
+	DeleteCalendarEvent(ctx context.Context, id string) (bool, error)
 }
 type QueryResolver interface {
 	Hive(ctx context.Context, id string) (*model.Hive, error)
@@ -1522,6 +1526,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AddBox(childComplexity, args["hiveId"].(string), args["position"].(int), args["color"].(*string), args["type"].(model.BoxType), args["holeCount"].(*int)), true
+	case "Mutation.addCalendarEvent":
+		if e.ComplexityRoot.Mutation.AddCalendarEvent == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_addCalendarEvent_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AddCalendarEvent(childComplexity, args["event"].(model.CalendarEventInput)), true
 	case "Mutation.addDevice":
 		if e.ComplexityRoot.Mutation.AddDevice == nil {
 			break
@@ -1720,6 +1735,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.DeleteApiaryObstacle(childComplexity, args["id"].(string)), true
+	case "Mutation.deleteCalendarEvent":
+		if e.ComplexityRoot.Mutation.DeleteCalendarEvent == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_deleteCalendarEvent_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DeleteCalendarEvent(childComplexity, args["id"].(string)), true
 	case "Mutation.deleteHiveLog":
 		if e.ComplexityRoot.Mutation.DeleteHiveLog == nil {
 			break
@@ -2467,6 +2493,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputApiaryInput,
 		ec.unmarshalInputApiaryObstacleInput,
 		ec.unmarshalInputBoxInput,
+		ec.unmarshalInputCalendarEventInput,
 		ec.unmarshalInputCalendarInput,
 		ec.unmarshalInputDeviceInput,
 		ec.unmarshalInputDeviceUpdateInput,
@@ -2809,6 +2836,12 @@ type Mutation {
 
   "Soft-delete hive history log entry"
   deleteHiveLog(id: ID!): Boolean!
+
+  "Add a free-form text event to a calendar day"
+  addCalendarEvent(event: CalendarEventInput!): CalendarItem!
+
+  "Soft-delete a free-form calendar event"
+  deleteCalendarEvent(id: ID!): Boolean!
 }
 
 enum WarehouseModuleType {
@@ -3243,6 +3276,7 @@ input InspectionInput{
 enum CalendarItemKind {
   HISTORICAL_RECORD
   GENERATED_REMINDER
+  USER_EVENT
 }
 
 enum CalendarItemSourceType {
@@ -3250,6 +3284,7 @@ enum CalendarItemSourceType {
   HIVE_LOG
   TREATMENT_REMINDER
   QUEEN_MILESTONE
+  CUSTOM_EVENT
 }
 
 enum CalendarReminderStatus {
@@ -3265,6 +3300,13 @@ input CalendarInput {
   apiaryId: ID
   hiveId: ID
   sourceTypes: [CalendarItemSourceType!]
+}
+
+input CalendarEventInput {
+  "Calendar day in YYYY-MM-DD format"
+  date: String!
+  "Free-form text, up to 1000 characters"
+  text: String!
 }
 
 type CalendarRange {
@@ -3605,6 +3647,17 @@ func (ec *executionContext) field_Mutation_addBox_args(ctx context.Context, rawA
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_addCalendarEvent_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "event", ec.unmarshalNCalendarEventInput2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐCalendarEventInput)
+	if err != nil {
+		return nil, err
+	}
+	args["event"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_addDevice_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -3833,6 +3886,17 @@ func (ec *executionContext) field_Mutation_deactivateHive_args(ctx context.Conte
 }
 
 func (ec *executionContext) field_Mutation_deleteApiaryObstacle_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_deleteCalendarEvent_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id", ec.unmarshalNID2string)
@@ -12269,6 +12333,116 @@ func (ec *executionContext) fieldContext_Mutation_deleteHiveLog(ctx context.Cont
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_addCalendarEvent(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_addCalendarEvent,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AddCalendarEvent(ctx, fc.Args["event"].(model.CalendarEventInput))
+		},
+		nil,
+		ec.marshalNCalendarItem2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐCalendarItem,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_addCalendarEvent(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_CalendarItem_id(ctx, field)
+			case "kind":
+				return ec.fieldContext_CalendarItem_kind(ctx, field)
+			case "sourceType":
+				return ec.fieldContext_CalendarItem_sourceType(ctx, field)
+			case "date":
+				return ec.fieldContext_CalendarItem_date(ctx, field)
+			case "label":
+				return ec.fieldContext_CalendarItem_label(ctx, field)
+			case "details":
+				return ec.fieldContext_CalendarItem_details(ctx, field)
+			case "hive":
+				return ec.fieldContext_CalendarItem_hive(ctx, field)
+			case "apiary":
+				return ec.fieldContext_CalendarItem_apiary(ctx, field)
+			case "source":
+				return ec.fieldContext_CalendarItem_source(ctx, field)
+			case "templateKey":
+				return ec.fieldContext_CalendarItem_templateKey(ctx, field)
+			case "reminderStateId":
+				return ec.fieldContext_CalendarItem_reminderStateId(ctx, field)
+			case "reminderStatus":
+				return ec.fieldContext_CalendarItem_reminderStatus(ctx, field)
+			case "legalDisclaimerKey":
+				return ec.fieldContext_CalendarItem_legalDisclaimerKey(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type CalendarItem", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_addCalendarEvent_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_deleteCalendarEvent(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_deleteCalendarEvent,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DeleteCalendarEvent(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		ec.marshalNBoolean2bool,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_deleteCalendarEvent(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_deleteCalendarEvent_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_hive(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -16266,6 +16440,43 @@ func (ec *executionContext) unmarshalInputBoxInput(ctx context.Context, obj any)
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputCalendarEventInput(ctx context.Context, obj any) (model.CalendarEventInput, error) {
+	var it model.CalendarEventInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"date", "text"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "date":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("date"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Date = data
+		case "text":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("text"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Text = data
+		}
+	}
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputCalendarInput(ctx context.Context, obj any) (model.CalendarInput, error) {
 	var it model.CalendarInput
 	if obj == nil {
@@ -19256,6 +19467,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "addCalendarEvent":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_addCalendarEvent(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deleteCalendarEvent":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_deleteCalendarEvent(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -20749,6 +20974,11 @@ func (ec *executionContext) marshalNBoxType2githubᚗcomᚋGratheonᚋswarmᚑap
 	return v
 }
 
+func (ec *executionContext) unmarshalNCalendarEventInput2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐCalendarEventInput(ctx context.Context, v any) (model.CalendarEventInput, error) {
+	res, err := ec.unmarshalInputCalendarEventInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) unmarshalNCalendarInput2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐCalendarInput(ctx context.Context, v any) (model.CalendarInput, error) {
 	res, err := ec.unmarshalInputCalendarInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -20778,6 +21008,10 @@ func (ec *executionContext) marshalNCalendarInspectionRecency2ᚖgithubᚗcomᚋ
 		return graphql.Null
 	}
 	return ec._CalendarInspectionRecency(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNCalendarItem2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐCalendarItem(ctx context.Context, sel ast.SelectionSet, v model.CalendarItem) graphql.Marshaler {
+	return ec._CalendarItem(ctx, sel, &v)
 }
 
 func (ec *executionContext) marshalNCalendarItem2ᚕᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐCalendarItemᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CalendarItem) graphql.Marshaler {

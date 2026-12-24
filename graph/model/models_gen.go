@@ -55,6 +55,13 @@ type BoxInput struct {
 	Family *FamilyInput `json:"family,omitempty"`
 }
 
+type CalendarEventInput struct {
+	// Calendar day in YYYY-MM-DD format
+	Date string `json:"date"`
+	// Free-form text, up to 1000 characters
+	Text string `json:"text"`
+}
+
 type DeviceInput struct {
 	// Display name of the device
 	Name string `json:"name"`

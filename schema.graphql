@@ -252,6 +252,12 @@ type Mutation {
 
   "Soft-delete hive history log entry"
   deleteHiveLog(id: ID!): Boolean!
+
+  "Add a free-form text event to a calendar day"
+  addCalendarEvent(event: CalendarEventInput!): CalendarItem!
+
+  "Soft-delete a free-form calendar event"
+  deleteCalendarEvent(id: ID!): Boolean!
 }
 
 enum WarehouseModuleType {
@@ -686,6 +692,7 @@ input InspectionInput{
 enum CalendarItemKind {
   HISTORICAL_RECORD
   GENERATED_REMINDER
+  USER_EVENT
 }
 
 enum CalendarItemSourceType {
@@ -693,6 +700,7 @@ enum CalendarItemSourceType {
   HIVE_LOG
   TREATMENT_REMINDER
   QUEEN_MILESTONE
+  CUSTOM_EVENT
 }
 
 enum CalendarReminderStatus {
@@ -708,6 +716,13 @@ input CalendarInput {
   apiaryId: ID
   hiveId: ID
   sourceTypes: [CalendarItemSourceType!]
+}
+
+input CalendarEventInput {
+  "Calendar day in YYYY-MM-DD format"
+  date: String!
+  "Free-form text, up to 1000 characters"
+  text: String!
 }
 
 type CalendarRange {
