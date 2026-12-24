@@ -101,6 +101,12 @@ func (r *hiveResolver) IsNew(ctx context.Context, obj *model.Hive) (bool, error)
 // LastInspection is the resolver for the lastInspection field.
 func (r *hiveResolver) LastInspection(ctx context.Context, obj *model.Hive) (*string, error) {
 	uid := ctx.Value("userID").(string)
+
+	loaders := GetLoaders(ctx)
+	if loaders != nil && loaders.LastInspectionLoader != nil {
+		return loaders.LastInspectionLoader.Load(ctx, obj.ID, uid)
+	}
+
 	inspectionModel := &model.Inspection{
 		Db:     r.Resolver.Db,
 		UserID: uid,

@@ -15,11 +15,12 @@ type contextKey string
 const LoadersKey = contextKey("dataloader")
 
 type Loaders struct {
-	HivesByApiaryLoader *HiveLoader
-	BoxesByHiveLoader   *BoxLoader
-	FamilyByHiveLoader  *FamilyLoader
-	FramesByBoxLoader   *FrameLoader
-	FrameSideLoader     *FrameSideLoader
+	HivesByApiaryLoader  *HiveLoader
+	BoxesByHiveLoader    *BoxLoader
+	FamilyByHiveLoader   *FamilyLoader
+	FramesByBoxLoader    *FrameLoader
+	FrameSideLoader      *FrameSideLoader
+	LastInspectionLoader *LastInspectionLoader
 }
 
 func GetLoaders(ctx context.Context) *Loaders {
@@ -479,5 +480,76 @@ func (l *FrameSideLoader) processBatch(userID string) {
 	for frameSideID, ch := range batch {
 		frameSide := frameSidesMap[frameSideID]
 		ch <- frameSide
+	}
+}
+
+// LastInspectionLoader batches the latest inspection date lookups of many hives into one query.
+type LastInspectionLoader struct {
+	fetch func(hiveIDs []string, userID string) (map[string]string, error)
+	mu    sync.Mutex
+	batch map[string][]chan lastInspectionResult
+	wait  time.Duration
+}
+
+type lastInspectionResult struct {
+	added *string
+	err   error
+}
+
+func NewLastInspectionLoader(db *sqlx.DB) *LastInspectionLoader {
+	return &LastInspectionLoader{
+		fetch: func(hiveIDs []string, userID string) (map[string]string, error) {
+			return (&model.Inspection{Db: db, UserID: userID}).LatestAddedByHiveIDs(hiveIDs)
+		},
+		batch: make(map[string][]chan lastInspectionResult),
+		wait:  1 * time.Millisecond,
+	}
+}
+
+// Load returns nil if the hive has no inspections.
+func (l *LastInspectionLoader) Load(ctx context.Context, hiveID string, userID string) (*string, error) {
+	resultChan := make(chan lastInspectionResult, 1)
+
+	l.mu.Lock()
+	needsScheduling := len(l.batch) == 0
+	// The same hive can be requested several times in one query, so every caller keeps its own channel
+	l.batch[hiveID] = append(l.batch[hiveID], resultChan)
+
+	if needsScheduling {
+		time.AfterFunc(l.wait, func() {
+			l.processBatch(userID)
+		})
+	}
+	l.mu.Unlock()
+
+	select {
+	case result := <-resultChan:
+		return result.added, result.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (l *LastInspectionLoader) processBatch(userID string) {
+	l.mu.Lock()
+	batch := l.batch
+	l.batch = make(map[string][]chan lastInspectionResult)
+	l.mu.Unlock()
+
+	hiveIDs := make([]string, 0, len(batch))
+	for hiveID := range batch {
+		hiveIDs = append(hiveIDs, hiveID)
+	}
+
+	addedByHive, err := l.fetch(hiveIDs, userID)
+
+	for hiveID, channels := range batch {
+		result := lastInspectionResult{err: err}
+		if added, ok := addedByHive[hiveID]; ok && err == nil {
+			result.added = &added
+		}
+		for _, ch := range channels {
+			ch <- result
+		}
 	}
 }

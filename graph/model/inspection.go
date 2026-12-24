@@ -47,6 +47,37 @@ func (r *Inspection) GetLatestByHiveId(hiveID string) (*Inspection, error) {
 	return &currentInspection, err
 }
 
+// LatestAddedByHiveIDs returns the latest inspection date per hive ID.
+// Hives without inspections are absent from the map.
+func (r *Inspection) LatestAddedByHiveIDs(hiveIDs []string) (map[string]string, error) {
+	latest := make(map[string]string, len(hiveIDs))
+	if len(hiveIDs) == 0 {
+		return latest, nil
+	}
+
+	query, args, err := sqlx.In(
+		`SELECT hive_id, MAX(added) AS added
+		FROM inspections
+		WHERE user_id=? AND hive_id IN (?)
+		GROUP BY hive_id`, r.UserID, hiveIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	rows := []struct {
+		HiveID string `db:"hive_id"`
+		Added  string `db:"added"`
+	}{}
+	if err := r.Db.Select(&rows, r.Db.Rebind(query), args...); err != nil {
+		return nil, err
+	}
+
+	for _, row := range rows {
+		latest[row.HiveID] = row.Added
+	}
+	return latest, nil
+}
+
 func (r *Inspection) ListByHiveId(hiveID string) ([]*Inspection, error) {
 	list := []*Inspection{}
 	err := r.Db.Select(&list,

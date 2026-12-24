@@ -82,11 +82,12 @@ func main() {
 	dataLoaderMiddleware := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			loaders := &graph.Loaders{
-				HivesByApiaryLoader: graph.NewHiveLoader(rootResolver.Db),
-				BoxesByHiveLoader:   graph.NewBoxLoader(rootResolver.Db),
-				FamilyByHiveLoader:  graph.NewFamilyLoader(rootResolver.Db),
-				FramesByBoxLoader:   graph.NewFrameLoader(rootResolver.Db),
-				FrameSideLoader:     graph.NewFrameSideLoader(rootResolver.Db),
+				HivesByApiaryLoader:  graph.NewHiveLoader(rootResolver.Db),
+				BoxesByHiveLoader:    graph.NewBoxLoader(rootResolver.Db),
+				FamilyByHiveLoader:   graph.NewFamilyLoader(rootResolver.Db),
+				FramesByBoxLoader:    graph.NewFrameLoader(rootResolver.Db),
+				FrameSideLoader:      graph.NewFrameSideLoader(rootResolver.Db),
+				LastInspectionLoader: graph.NewLastInspectionLoader(rootResolver.Db),
 			}
 			ctx := context.WithValue(r.Context(), graph.LoadersKey, loaders)
 			r = r.WithContext(ctx)
