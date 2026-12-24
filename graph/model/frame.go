@@ -3,7 +3,13 @@ package model
 import (
 	"database/sql"
 
+	"github.com/Gratheon/swarm-api/publicerror"
 	"github.com/jmoiron/sqlx"
+)
+
+var (
+	errFrameTypeNotConvertible = publicerror.New("only foundation, comb and empty frames can be converted between each other")
+	errFrameNotFound           = publicerror.New("frame not found")
 )
 
 type Frame struct {
@@ -154,6 +160,67 @@ func (r *Frame) Update(frameID string, boxID string, position int) (*int64, erro
 	}
 
 	return nil, err
+}
+
+// UpdateType changes the type of several frames in one transaction, so a partial
+// failure never leaves a section half-converted. Partition and feeder frames have no
+// sides, converting them would require creating or orphaning frame sides.
+func (r *Frame) UpdateType(frameIDs []string, targetType FrameType) error {
+	if !r.IsFrameWithSides(targetType) {
+		return errFrameTypeNotConvertible
+	}
+
+	tx, err := r.Db.Beginx()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after commit
+
+	specIDByBox := map[string]int{}
+	for _, frameID := range frameIDs {
+		var current struct {
+			Type  FrameType `db:"type"`
+			BoxID string    `db:"box_id"`
+		}
+		err := tx.Get(
+			&current,
+			`SELECT type, box_id
+			FROM frames
+			WHERE id=$1 AND user_id=$2 AND active=TRUE
+			LIMIT 1
+			FOR UPDATE`,
+			frameID, r.UserID,
+		)
+		if err == sql.ErrNoRows {
+			return errFrameNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if !r.IsFrameWithSides(current.Type) {
+			return errFrameTypeNotConvertible
+		}
+
+		frameSpecID, ok := specIDByBox[current.BoxID]
+		if !ok {
+			frameSpecID, err = resolveFrameSpecForTargetBox(tx, r.UserID, current.BoxID, targetType)
+			if err != nil {
+				return err
+			}
+			specIDByBox[current.BoxID] = frameSpecID
+		}
+
+		if _, err := tx.Exec(
+			`UPDATE frames
+			SET type=$1, frame_spec_id=$2
+			WHERE id=$3 AND user_id=$4 AND active=TRUE`,
+			targetType.String(), frameSpecID, frameID, r.UserID,
+		); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
 }
 
 func (r *Frame) DeactivateFrames(boxId *string) error {

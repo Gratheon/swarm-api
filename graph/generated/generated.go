@@ -311,6 +311,7 @@ type ComplexityRoot struct {
 		UpdateBoxRoofStyle                   func(childComplexity int, id string, roofStyle model.RoofStyle) int
 		UpdateDevice                         func(childComplexity int, id string, device model.DeviceUpdateInput) int
 		UpdateFrames                         func(childComplexity int, frames []*model.FrameInput) int
+		UpdateFramesType                     func(childComplexity int, ids []string, typeArg model.FrameType) int
 		UpdateHive                           func(childComplexity int, hive model.HiveUpdateInput) int
 		UpdateHiveLog                        func(childComplexity int, id string, log model.HiveLogUpdateInput) int
 		UpdateHivePlacement                  func(childComplexity int, apiaryID string, hiveID string, x float64, y float64, rotation float64) int
@@ -458,6 +459,7 @@ type MutationResolver interface {
 	SwapBoxPositions(ctx context.Context, id string, id2 string) (*bool, error)
 	AddFrame(ctx context.Context, boxID string, typeArg string, position int) (*model.Frame, error)
 	UpdateFrames(ctx context.Context, frames []*model.FrameInput) ([]*model.Frame, error)
+	UpdateFramesType(ctx context.Context, ids []string, typeArg model.FrameType) ([]*model.Frame, error)
 	DeactivateFrame(ctx context.Context, id string) (*bool, error)
 	AddInspection(ctx context.Context, inspection model.InspectionInput) (*model.Inspection, error)
 	AddQueenToHive(ctx context.Context, hiveID string, queen model.FamilyInput) (*model.Family, error)
@@ -1984,6 +1986,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UpdateFrames(childComplexity, args["frames"].([]*model.FrameInput)), true
+	case "Mutation.updateFramesType":
+		if e.ComplexityRoot.Mutation.UpdateFramesType == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updateFramesType_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UpdateFramesType(childComplexity, args["ids"].([]string), args["type"].(model.FrameType)), true
 	case "Mutation.updateHive":
 		if e.ComplexityRoot.Mutation.UpdateHive == nil {
 			break
@@ -2677,8 +2690,11 @@ type Mutation {
   "Add a new frame to a box at specified position"
   addFrame(boxId: ID!, type: String!, position: Int!): Frame!
 
-  "Bulk update frame positions and types within boxes"
+  "Bulk update frame positions within boxes. Frame type is ignored, use updateFramesType to change it"
   updateFrames(frames: [FrameInput]!) : [Frame]
+
+  "Change type of multiple frames at once, keeping their ids, positions and sides. All-or-nothing. Only FOUNDATION, EMPTY_COMB and VOID frames can be converted between each other"
+  updateFramesType(ids: [ID!]!, type: FrameType!): [Frame!]!
 
   "Soft-delete a frame from a box"
   deactivateFrame(id: ID!): Boolean
@@ -4243,6 +4259,22 @@ func (ec *executionContext) field_Mutation_updateDevice_args(ctx context.Context
 		return nil, err
 	}
 	args["device"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_updateFramesType_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ids", ec.unmarshalNID2ᚕstringᚄ)
+	if err != nil {
+		return nil, err
+	}
+	args["ids"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "type", ec.unmarshalNFrameType2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐFrameType)
+	if err != nil {
+		return nil, err
+	}
+	args["type"] = arg1
 	return args, nil
 }
 
@@ -10413,6 +10445,59 @@ func (ec *executionContext) fieldContext_Mutation_updateFrames(ctx context.Conte
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_updateFrames_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_updateFramesType(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_updateFramesType,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UpdateFramesType(ctx, fc.Args["ids"].([]string), fc.Args["type"].(model.FrameType))
+		},
+		nil,
+		ec.marshalNFrame2ᚕᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐFrameᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_updateFramesType(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_Frame_id(ctx, field)
+			case "position":
+				return ec.fieldContext_Frame_position(ctx, field)
+			case "type":
+				return ec.fieldContext_Frame_type(ctx, field)
+			case "leftSide":
+				return ec.fieldContext_Frame_leftSide(ctx, field)
+			case "rightSide":
+				return ec.fieldContext_Frame_rightSide(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Frame", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updateFramesType_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -19084,6 +19169,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_updateFrames(ctx, field)
 			})
+		case "updateFramesType":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updateFramesType(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "deactivateFrame":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_deactivateFrame(ctx, field)
@@ -20991,6 +21083,22 @@ func (ec *executionContext) marshalNFloat2float64(ctx context.Context, sel ast.S
 
 func (ec *executionContext) marshalNFrame2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐFrame(ctx context.Context, sel ast.SelectionSet, v model.Frame) graphql.Marshaler {
 	return ec._Frame(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNFrame2ᚕᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐFrameᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Frame) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNFrame2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐFrame(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalNFrame2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐFrame(ctx context.Context, sel ast.SelectionSet, v *model.Frame) graphql.Marshaler {
