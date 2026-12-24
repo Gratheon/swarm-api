@@ -98,8 +98,9 @@ func (r *Apiary) Update(id string, input ApiaryInput) (*Apiary, error) {
 		apiaryType = &castedType
 	}
 
+	// Omitted coordinates keep their stored values, so a rename cannot erase the location.
 	_, err2 := tx.NamedExec(
-		"UPDATE apiaries SET name = :name, type = COALESCE(:type, type), lat = :lat, lng = :lng WHERE id=:id AND user_id = :userID",
+		"UPDATE apiaries SET name = :name, type = COALESCE(:type, type), lat = COALESCE(:lat, lat), lng = COALESCE(:lng, lng) WHERE id=:id AND user_id = :userID",
 		map[string]interface{}{
 			"id":     id,
 			"userID": r.UserID,
