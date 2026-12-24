@@ -120,6 +120,37 @@ func (r *mutationResolver) UpdateFrames(ctx context.Context, frames []*model.Fra
 	return results, nil
 }
 
+// UpdateFramesType is the resolver for the updateFramesType field.
+func (r *mutationResolver) UpdateFramesType(ctx context.Context, ids []string, typeArg model.FrameType) ([]*model.Frame, error) {
+	uid := ctx.Value("userID").(string)
+	frameModel := &model.Frame{
+		Db:     r.Resolver.Db,
+		UserID: uid,
+	}
+
+	if err := frameModel.UpdateType(ids, typeArg); err != nil {
+		logger.ErrorWithContext(ctx, err.Error())
+		return nil, err
+	}
+
+	results := make([]*model.Frame, 0, len(ids))
+	for _, frameID := range ids {
+		id, err := strconv.ParseInt(frameID, 10, 64)
+		if err != nil {
+			return nil, err
+		}
+		frame, err := frameModel.Get(id)
+		if err != nil {
+			return nil, err
+		}
+		if frame != nil {
+			results = append(results, frame)
+		}
+	}
+
+	return results, nil
+}
+
 // DeactivateFrame is the resolver for the deactivateFrame field.
 func (r *mutationResolver) DeactivateFrame(ctx context.Context, id string) (*bool, error) {
 	uid := ctx.Value("userID").(string)

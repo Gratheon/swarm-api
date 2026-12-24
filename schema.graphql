@@ -120,8 +120,11 @@ type Mutation {
   "Add a new frame to a box at specified position"
   addFrame(boxId: ID!, type: String!, position: Int!): Frame!
 
-  "Bulk update frame positions and types within boxes"
+  "Bulk update frame positions within boxes. Frame type is ignored, use updateFramesType to change it"
   updateFrames(frames: [FrameInput]!) : [Frame]
+
+  "Change type of multiple frames at once, keeping their ids, positions and sides. All-or-nothing. Only FOUNDATION, EMPTY_COMB and VOID frames can be converted between each other"
+  updateFramesType(ids: [ID!]!, type: FrameType!): [Frame!]!
 
   "Soft-delete a frame from a box"
   deactivateFrame(id: ID!): Boolean
