@@ -21,5 +21,5 @@ func (r *mutationResolver) DeleteCalendarEvent(ctx context.Context, id string) (
 	return (&model.CalendarEvent{
 		Db:     r.Resolver.Db,
 		UserID: uid,
-	}).Delete(id)
+	}).Delete(ctx, id)
 }

@@ -33,7 +33,7 @@ func TestMutationCalendarResolvers(t *testing.T) {
 
 		// ARRANGE
 		fx := newSchemaResolverFixture(t, false)
-		otherCtx := context.WithValue(context.Background(), "userID", createTestUserID())
+		otherCtx := newSchemaResolverFixture(t, false).ctx
 		day := time.Now().UTC().AddDate(0, 0, -30).Format("2006-01-02")
 
 		// ACT

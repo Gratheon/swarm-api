@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"time"
@@ -46,8 +47,9 @@ func (r *CalendarEvent) Create(input CalendarEventInput) (*CalendarItem, error) 
 	return calendarItemFromEvent(&calendarEventRow{ID: strconv.FormatInt(id, 10), Date: date, Text: text}), nil
 }
 
-func (r *CalendarEvent) Delete(id string) (bool, error) {
-	result, err := r.Db.Exec(
+func (r *CalendarEvent) Delete(ctx context.Context, id string) (bool, error) {
+	result, err := r.Db.ExecContext(
+		ctx,
 		`UPDATE calendar_events SET active=FALSE, updated_at=CURRENT_TIMESTAMP WHERE id=$1 AND user_id=$2 AND active=TRUE`,
 		id,
 		r.UserID,
