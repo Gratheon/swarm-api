@@ -80,11 +80,12 @@ type CalendarItemKind string
 const (
 	CalendarItemKindHistoricalRecord  CalendarItemKind = "HISTORICAL_RECORD"
 	CalendarItemKindGeneratedReminder CalendarItemKind = "GENERATED_REMINDER"
+	CalendarItemKindUserEvent         CalendarItemKind = "USER_EVENT"
 )
 
 func (e CalendarItemKind) IsValid() bool {
 	switch e {
-	case CalendarItemKindHistoricalRecord, CalendarItemKindGeneratedReminder:
+	case CalendarItemKindHistoricalRecord, CalendarItemKindGeneratedReminder, CalendarItemKindUserEvent:
 		return true
 	}
 	return false
@@ -99,11 +100,12 @@ const (
 	CalendarItemSourceTypeHiveLog           CalendarItemSourceType = "HIVE_LOG"
 	CalendarItemSourceTypeTreatmentReminder CalendarItemSourceType = "TREATMENT_REMINDER"
 	CalendarItemSourceTypeQueenMilestone    CalendarItemSourceType = "QUEEN_MILESTONE"
+	CalendarItemSourceTypeCustomEvent       CalendarItemSourceType = "CUSTOM_EVENT"
 )
 
 func (e CalendarItemSourceType) IsValid() bool {
 	switch e {
-	case CalendarItemSourceTypeInspection, CalendarItemSourceTypeHiveLog, CalendarItemSourceTypeTreatmentReminder, CalendarItemSourceTypeQueenMilestone:
+	case CalendarItemSourceTypeInspection, CalendarItemSourceTypeHiveLog, CalendarItemSourceTypeTreatmentReminder, CalendarItemSourceTypeQueenMilestone, CalendarItemSourceTypeCustomEvent:
 		return true
 	}
 	return false
@@ -213,6 +215,16 @@ func (r *Calendar) Payload(input CalendarInput) (*CalendarPayload, error) {
 		InspectionRecency: []*CalendarInspectionRecency{},
 	}
 
+	// Custom events are not tied to hives: they stay visible under any apiary/hive filter
+	// and for users without hives.
+	if sourceSet[CalendarItemSourceTypeCustomEvent] {
+		eventItems, err := (&CalendarEvent{Db: r.Db, UserID: r.UserID}).listItems(from, to)
+		if err != nil {
+			return nil, err
+		}
+		payload.Items = append(payload.Items, eventItems...)
+	}
+
 	if len(hives) == 0 {
 		return payload, nil
 	}
@@ -301,6 +313,7 @@ func calendarSourceSet(sourceTypes []CalendarItemSourceType) (map[CalendarItemSo
 			CalendarItemSourceTypeHiveLog:           true,
 			CalendarItemSourceTypeTreatmentReminder: true,
 			CalendarItemSourceTypeQueenMilestone:    true,
+			CalendarItemSourceTypeCustomEvent:       true,
 		}, nil
 	}
 
