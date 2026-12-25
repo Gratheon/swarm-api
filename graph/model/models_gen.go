@@ -115,6 +115,18 @@ type FrameInput struct {
 	HiveID *int `json:"hiveId,omitempty"`
 }
 
+type HarvestHoneyInput struct {
+	HiveID string `json:"hiveId"`
+	// Deep and super sections to take off together with all their frames
+	BoxIds []string `json:"boxIds,omitempty"`
+	// Separate frames with comb to take, their sections stay in the hive
+	FrameIds []string `json:"frameIds,omitempty"`
+	// Calendar day in YYYY-MM-DD format
+	HarvestedOn string `json:"harvestedOn"`
+	// Weight of extracted honey, can be set later
+	HoneyKg *float64 `json:"honeyKg,omitempty"`
+}
+
 // Input for creating a new hive with initial configuration
 type HiveInput struct {
 	// Parent apiary location ID

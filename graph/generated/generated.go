@@ -258,6 +258,17 @@ type ComplexityRoot struct {
 		Y        func(childComplexity int) int
 	}
 
+	HoneyHarvest struct {
+		ApiaryID    func(childComplexity int) int
+		ApiaryName  func(childComplexity int) int
+		FrameCount  func(childComplexity int) int
+		HarvestedOn func(childComplexity int) int
+		HiveID      func(childComplexity int) int
+		HiveNumber  func(childComplexity int) int
+		HoneyKg     func(childComplexity int) int
+		ID          func(childComplexity int) int
+	}
+
 	Inspection struct {
 		Added  func(childComplexity int) int
 		Data   func(childComplexity int) int
@@ -290,7 +301,9 @@ type ComplexityRoot struct {
 		DeleteApiaryObstacle                 func(childComplexity int, id string) int
 		DeleteCalendarEvent                  func(childComplexity int, id string) int
 		DeleteHiveLog                        func(childComplexity int, id string) int
+		DeleteHoneyHarvest                   func(childComplexity int, id string) int
 		DeleteWarehouseQueen                 func(childComplexity int, familyID string) int
+		HarvestHoney                         func(childComplexity int, input model.HarvestHoneyInput) int
 		JoinHives                            func(childComplexity int, sourceHiveID string, targetHiveID string, mergeType string) int
 		MarkHiveAsCollapsed                  func(childComplexity int, id string, collapseDate string, collapseCause string) int
 		MoveQueenToWarehouse                 func(childComplexity int, hiveID string, familyID string) int
@@ -299,6 +312,7 @@ type ComplexityRoot struct {
 		SetBoxSpecDimensions                 func(childComplexity int, systemID string, boxType model.BoxType, internalWidthMm *int, internalLengthMm *int, internalHeightMm *int, externalWidthMm *int, externalLengthMm *int, frameWidthMm *int, frameHeightMm *int) int
 		SetBoxSystemBoxProfileSource         func(childComplexity int, systemID string, boxSourceSystemID *string) int
 		SetBoxSystemFrameSource              func(childComplexity int, systemID string, boxType model.BoxType, frameSourceSystemID string) int
+		SetHoneyHarvestWeight                func(childComplexity int, id string, honeyKg *float64) int
 		SetWarehouseAutoUpdateFromHives      func(childComplexity int, enabled bool) int
 		SetWarehouseInventoryCount           func(childComplexity int, itemKey string, count int) int
 		SetWarehouseModuleCount              func(childComplexity int, moduleType model.WarehouseModuleType, count int) int
@@ -334,6 +348,7 @@ type ComplexityRoot struct {
 		HiveFrameSide           func(childComplexity int, id string) int
 		HiveLogs                func(childComplexity int, hiveID string, limit *int) int
 		HivePlacements          func(childComplexity int, apiaryID string) int
+		HoneyHarvests           func(childComplexity int, hiveID *string) int
 		Inspection              func(childComplexity int, inspectionID string) int
 		Inspections             func(childComplexity int, hiveID string, limit *int) int
 		RandomHiveName          func(childComplexity int, language *string) int
@@ -493,6 +508,9 @@ type MutationResolver interface {
 	MoveQueenToWarehouse(ctx context.Context, hiveID string, familyID string) (*model.Family, error)
 	AssignQueenFromWarehouse(ctx context.Context, hiveID string, familyID string) (*model.Family, error)
 	DeleteWarehouseQueen(ctx context.Context, familyID string) (*bool, error)
+	HarvestHoney(ctx context.Context, input model.HarvestHoneyInput) (*model.HoneyHarvest, error)
+	SetHoneyHarvestWeight(ctx context.Context, id string, honeyKg *float64) (*model.HoneyHarvest, error)
+	DeleteHoneyHarvest(ctx context.Context, id string) (bool, error)
 	AddHiveLog(ctx context.Context, log model.HiveLogInput) (*model.HiveLog, error)
 	UpdateHiveLog(ctx context.Context, id string, log model.HiveLogUpdateInput) (*model.HiveLog, error)
 	DeleteHiveLog(ctx context.Context, id string) (bool, error)
@@ -521,6 +539,7 @@ type QueryResolver interface {
 	BoxSpecs(ctx context.Context, systemID string) ([]*model.BoxSpec, error)
 	BoxSystemFrameSettings(ctx context.Context) ([]*model.BoxSystemFrameSetting, error)
 	WarehouseQueens(ctx context.Context) ([]*model.Family, error)
+	HoneyHarvests(ctx context.Context, hiveID *string) ([]*model.HoneyHarvest, error)
 	HiveLogs(ctx context.Context, hiveID string, limit *int) ([]*model.HiveLog, error)
 	Calendar(ctx context.Context, input model.CalendarInput) (*model.CalendarPayload, error)
 }
@@ -1470,6 +1489,55 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.HivePlacement.Y(childComplexity), true
 
+	case "HoneyHarvest.apiaryId":
+		if e.ComplexityRoot.HoneyHarvest.ApiaryID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoneyHarvest.ApiaryID(childComplexity), true
+	case "HoneyHarvest.apiaryName":
+		if e.ComplexityRoot.HoneyHarvest.ApiaryName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoneyHarvest.ApiaryName(childComplexity), true
+	case "HoneyHarvest.frameCount":
+		if e.ComplexityRoot.HoneyHarvest.FrameCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoneyHarvest.FrameCount(childComplexity), true
+	case "HoneyHarvest.harvestedOn":
+		if e.ComplexityRoot.HoneyHarvest.HarvestedOn == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoneyHarvest.HarvestedOn(childComplexity), true
+	case "HoneyHarvest.hiveId":
+		if e.ComplexityRoot.HoneyHarvest.HiveID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoneyHarvest.HiveID(childComplexity), true
+	case "HoneyHarvest.hiveNumber":
+		if e.ComplexityRoot.HoneyHarvest.HiveNumber == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoneyHarvest.HiveNumber(childComplexity), true
+	case "HoneyHarvest.honeyKg":
+		if e.ComplexityRoot.HoneyHarvest.HoneyKg == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoneyHarvest.HoneyKg(childComplexity), true
+	case "HoneyHarvest.id":
+		if e.ComplexityRoot.HoneyHarvest.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HoneyHarvest.ID(childComplexity), true
+
 	case "Inspection.added":
 		if e.ComplexityRoot.Inspection.Added == nil {
 			break
@@ -1759,6 +1827,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.DeleteHiveLog(childComplexity, args["id"].(string)), true
+	case "Mutation.deleteHoneyHarvest":
+		if e.ComplexityRoot.Mutation.DeleteHoneyHarvest == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_deleteHoneyHarvest_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DeleteHoneyHarvest(childComplexity, args["id"].(string)), true
 	case "Mutation.deleteWarehouseQueen":
 		if e.ComplexityRoot.Mutation.DeleteWarehouseQueen == nil {
 			break
@@ -1770,6 +1849,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.DeleteWarehouseQueen(childComplexity, args["familyId"].(string)), true
+	case "Mutation.harvestHoney":
+		if e.ComplexityRoot.Mutation.HarvestHoney == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_harvestHoney_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.HarvestHoney(childComplexity, args["input"].(model.HarvestHoneyInput)), true
 	case "Mutation.joinHives":
 		if e.ComplexityRoot.Mutation.JoinHives == nil {
 			break
@@ -1858,6 +1948,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetBoxSystemFrameSource(childComplexity, args["systemId"].(string), args["boxType"].(model.BoxType), args["frameSourceSystemId"].(string)), true
+	case "Mutation.setHoneyHarvestWeight":
+		if e.ComplexityRoot.Mutation.SetHoneyHarvestWeight == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setHoneyHarvestWeight_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetHoneyHarvestWeight(childComplexity, args["id"].(string), args["honeyKg"].(*float64)), true
 	case "Mutation.setWarehouseAutoUpdateFromHives":
 		if e.ComplexityRoot.Mutation.SetWarehouseAutoUpdateFromHives == nil {
 			break
@@ -2191,6 +2292,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.HivePlacements(childComplexity, args["apiaryId"].(string)), true
+	case "Query.honeyHarvests":
+		if e.ComplexityRoot.Query.HoneyHarvests == nil {
+			break
+		}
+
+		args, err := ec.field_Query_honeyHarvests_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.HoneyHarvests(childComplexity, args["hiveId"].(*string)), true
 	case "Query.inspection":
 		if e.ComplexityRoot.Query.Inspection == nil {
 			break
@@ -2512,6 +2624,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputDeviceUpdateInput,
 		ec.unmarshalInputFamilyInput,
 		ec.unmarshalInputFrameInput,
+		ec.unmarshalInputHarvestHoneyInput,
 		ec.unmarshalInputHiveInput,
 		ec.unmarshalInputHiveLogInput,
 		ec.unmarshalInputHiveLogRelatedHiveInput,
@@ -2668,6 +2781,9 @@ type Query {
 
   "Queens stored in warehouse (family records not assigned to any hive)"
   warehouseQueens: [Family!]!
+
+  "Honey harvests of the authenticated user, newest first. Optionally limited to one hive"
+  honeyHarvests(hiveId: ID): [HoneyHarvest!]!
 
   "Chronological change history entries for a hive"
   hiveLogs(hiveId: ID!, limit: Int): [HiveLog!]!
@@ -2844,6 +2960,18 @@ type Mutation {
   "Soft-delete a queen from warehouse storage"
   deleteWarehouseQueen(familyId: ID!): Boolean
 
+  """
+  Take frames with honey out of a hive. In one transaction removes the frames and sections
+  from the hive, adds them to the warehouse and stores the harvest with a hive log entry.
+  """
+  harvestHoney(input: HarvestHoneyInput!): HoneyHarvest!
+
+  "Set the weight of extracted honey, null means it is not weighed yet"
+  setHoneyHarvestWeight(id: ID!, honeyKg: Float): HoneyHarvest!
+
+  "Soft-delete a harvest record. Frames stay in the warehouse"
+  deleteHoneyHarvest(id: ID!): Boolean!
+
   "Add a history log entry for a hive"
   addHiveLog(log: HiveLogInput!): HiveLog!
 
@@ -2858,6 +2986,32 @@ type Mutation {
 
   "Soft-delete a free-form calendar event"
   deleteCalendarEvent(id: ID!): Boolean!
+}
+
+type HoneyHarvest {
+  id: ID!
+  hiveId: ID!
+  hiveNumber: Int
+  apiaryId: ID
+  apiaryName: String
+  "Calendar day in YYYY-MM-DD format"
+  harvestedOn: String!
+  "Number of frames with comb that were taken from the hive"
+  frameCount: Int!
+  "Weight of extracted honey, null until it is weighed"
+  honeyKg: Float
+}
+
+input HarvestHoneyInput {
+  hiveId: ID!
+  "Deep and super sections to take off together with all their frames"
+  boxIds: [ID!]
+  "Separate frames with comb to take, their sections stay in the hive"
+  frameIds: [ID!]
+  "Calendar day in YYYY-MM-DD format"
+  harvestedOn: String!
+  "Weight of extracted honey, can be set later"
+  honeyKg: Float
 }
 
 enum WarehouseModuleType {
@@ -3936,6 +4090,17 @@ func (ec *executionContext) field_Mutation_deleteHiveLog_args(ctx context.Contex
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_deleteHoneyHarvest_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_deleteWarehouseQueen_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -3944,6 +4109,17 @@ func (ec *executionContext) field_Mutation_deleteWarehouseQueen_args(ctx context
 		return nil, err
 	}
 	args["familyId"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_harvestHoney_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input", ec.unmarshalNHarvestHoneyInput2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHarvestHoneyInput)
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
 	return args, nil
 }
 
@@ -4122,6 +4298,22 @@ func (ec *executionContext) field_Mutation_setBoxSystemFrameSource_args(ctx cont
 		return nil, err
 	}
 	args["frameSourceSystemId"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setHoneyHarvestWeight_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "honeyKg", ec.unmarshalOFloat2ᚖfloat64)
+	if err != nil {
+		return nil, err
+	}
+	args["honeyKg"] = arg1
 	return args, nil
 }
 
@@ -4547,6 +4739,17 @@ func (ec *executionContext) field_Query_hive_args(ctx context.Context, rawArgs m
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_honeyHarvests_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "hiveId", ec.unmarshalOID2ᚖstring)
+	if err != nil {
+		return nil, err
+	}
+	args["hiveId"] = arg0
 	return args, nil
 }
 
@@ -9659,6 +9862,238 @@ func (ec *executionContext) fieldContext_HivePlacement_rotation(_ context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _HoneyHarvest_id(ctx context.Context, field graphql.CollectedField, obj *model.HoneyHarvest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HoneyHarvest_id,
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HoneyHarvest_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HoneyHarvest",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HoneyHarvest_hiveId(ctx context.Context, field graphql.CollectedField, obj *model.HoneyHarvest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HoneyHarvest_hiveId,
+		func(ctx context.Context) (any, error) {
+			return obj.HiveID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HoneyHarvest_hiveId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HoneyHarvest",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HoneyHarvest_hiveNumber(ctx context.Context, field graphql.CollectedField, obj *model.HoneyHarvest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HoneyHarvest_hiveNumber,
+		func(ctx context.Context) (any, error) {
+			return obj.HiveNumber, nil
+		},
+		nil,
+		ec.marshalOInt2ᚖint,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_HoneyHarvest_hiveNumber(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HoneyHarvest",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HoneyHarvest_apiaryId(ctx context.Context, field graphql.CollectedField, obj *model.HoneyHarvest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HoneyHarvest_apiaryId,
+		func(ctx context.Context) (any, error) {
+			return obj.ApiaryID, nil
+		},
+		nil,
+		ec.marshalOID2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_HoneyHarvest_apiaryId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HoneyHarvest",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HoneyHarvest_apiaryName(ctx context.Context, field graphql.CollectedField, obj *model.HoneyHarvest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HoneyHarvest_apiaryName,
+		func(ctx context.Context) (any, error) {
+			return obj.ApiaryName, nil
+		},
+		nil,
+		ec.marshalOString2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_HoneyHarvest_apiaryName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HoneyHarvest",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HoneyHarvest_harvestedOn(ctx context.Context, field graphql.CollectedField, obj *model.HoneyHarvest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HoneyHarvest_harvestedOn,
+		func(ctx context.Context) (any, error) {
+			return obj.HarvestedOn, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HoneyHarvest_harvestedOn(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HoneyHarvest",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HoneyHarvest_frameCount(ctx context.Context, field graphql.CollectedField, obj *model.HoneyHarvest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HoneyHarvest_frameCount,
+		func(ctx context.Context) (any, error) {
+			return obj.FrameCount, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HoneyHarvest_frameCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HoneyHarvest",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HoneyHarvest_honeyKg(ctx context.Context, field graphql.CollectedField, obj *model.HoneyHarvest) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HoneyHarvest_honeyKg,
+		func(ctx context.Context) (any, error) {
+			return obj.HoneyKg, nil
+		},
+		nil,
+		ec.marshalOFloat2ᚖfloat64,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_HoneyHarvest_honeyKg(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HoneyHarvest",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Inspection_id(ctx context.Context, field graphql.CollectedField, obj *model.Inspection) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -12253,6 +12688,165 @@ func (ec *executionContext) fieldContext_Mutation_deleteWarehouseQueen(ctx conte
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_harvestHoney(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_harvestHoney,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().HarvestHoney(ctx, fc.Args["input"].(model.HarvestHoneyInput))
+		},
+		nil,
+		ec.marshalNHoneyHarvest2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHoneyHarvest,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_harvestHoney(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_HoneyHarvest_id(ctx, field)
+			case "hiveId":
+				return ec.fieldContext_HoneyHarvest_hiveId(ctx, field)
+			case "hiveNumber":
+				return ec.fieldContext_HoneyHarvest_hiveNumber(ctx, field)
+			case "apiaryId":
+				return ec.fieldContext_HoneyHarvest_apiaryId(ctx, field)
+			case "apiaryName":
+				return ec.fieldContext_HoneyHarvest_apiaryName(ctx, field)
+			case "harvestedOn":
+				return ec.fieldContext_HoneyHarvest_harvestedOn(ctx, field)
+			case "frameCount":
+				return ec.fieldContext_HoneyHarvest_frameCount(ctx, field)
+			case "honeyKg":
+				return ec.fieldContext_HoneyHarvest_honeyKg(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type HoneyHarvest", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_harvestHoney_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_setHoneyHarvestWeight(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_setHoneyHarvestWeight,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetHoneyHarvestWeight(ctx, fc.Args["id"].(string), fc.Args["honeyKg"].(*float64))
+		},
+		nil,
+		ec.marshalNHoneyHarvest2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHoneyHarvest,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_setHoneyHarvestWeight(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_HoneyHarvest_id(ctx, field)
+			case "hiveId":
+				return ec.fieldContext_HoneyHarvest_hiveId(ctx, field)
+			case "hiveNumber":
+				return ec.fieldContext_HoneyHarvest_hiveNumber(ctx, field)
+			case "apiaryId":
+				return ec.fieldContext_HoneyHarvest_apiaryId(ctx, field)
+			case "apiaryName":
+				return ec.fieldContext_HoneyHarvest_apiaryName(ctx, field)
+			case "harvestedOn":
+				return ec.fieldContext_HoneyHarvest_harvestedOn(ctx, field)
+			case "frameCount":
+				return ec.fieldContext_HoneyHarvest_frameCount(ctx, field)
+			case "honeyKg":
+				return ec.fieldContext_HoneyHarvest_honeyKg(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type HoneyHarvest", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setHoneyHarvestWeight_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_deleteHoneyHarvest(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_deleteHoneyHarvest,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DeleteHoneyHarvest(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		ec.marshalNBoolean2bool,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_deleteHoneyHarvest(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_deleteHoneyHarvest_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_addHiveLog(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -13595,6 +14189,65 @@ func (ec *executionContext) fieldContext_Query_warehouseQueens(_ context.Context
 			}
 			return nil, fmt.Errorf("no field named %q was found under type Family", field.Name)
 		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_honeyHarvests(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_honeyHarvests,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().HoneyHarvests(ctx, fc.Args["hiveId"].(*string))
+		},
+		nil,
+		ec.marshalNHoneyHarvest2ᚕᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHoneyHarvestᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_honeyHarvests(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_HoneyHarvest_id(ctx, field)
+			case "hiveId":
+				return ec.fieldContext_HoneyHarvest_hiveId(ctx, field)
+			case "hiveNumber":
+				return ec.fieldContext_HoneyHarvest_hiveNumber(ctx, field)
+			case "apiaryId":
+				return ec.fieldContext_HoneyHarvest_apiaryId(ctx, field)
+			case "apiaryName":
+				return ec.fieldContext_HoneyHarvest_apiaryName(ctx, field)
+			case "harvestedOn":
+				return ec.fieldContext_HoneyHarvest_harvestedOn(ctx, field)
+			case "frameCount":
+				return ec.fieldContext_HoneyHarvest_frameCount(ctx, field)
+			case "honeyKg":
+				return ec.fieldContext_HoneyHarvest_honeyKg(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type HoneyHarvest", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_honeyHarvests_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
 	}
 	return fc, nil
 }
@@ -16854,6 +17507,64 @@ func (ec *executionContext) unmarshalInputFrameInput(ctx context.Context, obj an
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputHarvestHoneyInput(ctx context.Context, obj any) (model.HarvestHoneyInput, error) {
+	var it model.HarvestHoneyInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"hiveId", "boxIds", "frameIds", "harvestedOn", "honeyKg"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "hiveId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("hiveId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.HiveID = data
+		case "boxIds":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("boxIds"))
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.BoxIds = data
+		case "frameIds":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("frameIds"))
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.FrameIds = data
+		case "harvestedOn":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("harvestedOn"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.HarvestedOn = data
+		case "honeyKg":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("honeyKg"))
+			data, err := ec.unmarshalOFloat2ᚖfloat64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.HoneyKg = data
+		}
+	}
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputHiveInput(ctx context.Context, obj any) (model.HiveInput, error) {
 	var it model.HiveInput
 	if obj == nil {
@@ -19245,6 +19956,68 @@ func (ec *executionContext) _HivePlacement(ctx context.Context, sel ast.Selectio
 	return out
 }
 
+var honeyHarvestImplementors = []string{"HoneyHarvest"}
+
+func (ec *executionContext) _HoneyHarvest(ctx context.Context, sel ast.SelectionSet, obj *model.HoneyHarvest) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, honeyHarvestImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("HoneyHarvest")
+		case "id":
+			out.Values[i] = ec._HoneyHarvest_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "hiveId":
+			out.Values[i] = ec._HoneyHarvest_hiveId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "hiveNumber":
+			out.Values[i] = ec._HoneyHarvest_hiveNumber(ctx, field, obj)
+		case "apiaryId":
+			out.Values[i] = ec._HoneyHarvest_apiaryId(ctx, field, obj)
+		case "apiaryName":
+			out.Values[i] = ec._HoneyHarvest_apiaryName(ctx, field, obj)
+		case "harvestedOn":
+			out.Values[i] = ec._HoneyHarvest_harvestedOn(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "frameCount":
+			out.Values[i] = ec._HoneyHarvest_frameCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "honeyKg":
+			out.Values[i] = ec._HoneyHarvest_honeyKg(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.ProcessDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var inspectionImplementors = []string{"Inspection"}
 
 func (ec *executionContext) _Inspection(ctx context.Context, sel ast.SelectionSet, obj *model.Inspection) graphql.Marshaler {
@@ -19547,6 +20320,27 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_deleteWarehouseQueen(ctx, field)
 			})
+		case "harvestHoney":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_harvestHoney(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setHoneyHarvestWeight":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setHoneyHarvestWeight(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deleteHoneyHarvest":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_deleteHoneyHarvest(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "addHiveLog":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_addHiveLog(ctx, field)
@@ -20041,6 +20835,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_warehouseQueens(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "honeyHarvests":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_honeyHarvests(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -21419,6 +22235,11 @@ func (ec *executionContext) marshalNFrameType2githubᚗcomᚋGratheonᚋswarmᚑ
 	return v
 }
 
+func (ec *executionContext) unmarshalNHarvestHoneyInput2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHarvestHoneyInput(ctx context.Context, v any) (model.HarvestHoneyInput, error) {
+	res, err := ec.unmarshalInputHarvestHoneyInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) marshalNHive2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHive(ctx context.Context, sel ast.SelectionSet, v model.Hive) graphql.Marshaler {
 	return ec._Hive(ctx, sel, &v)
 }
@@ -21522,6 +22343,36 @@ func (ec *executionContext) marshalNHiveType2githubᚗcomᚋGratheonᚋswarmᚑa
 func (ec *executionContext) unmarshalNHiveUpdateInput2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveUpdateInput(ctx context.Context, v any) (model.HiveUpdateInput, error) {
 	res, err := ec.unmarshalInputHiveUpdateInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNHoneyHarvest2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHoneyHarvest(ctx context.Context, sel ast.SelectionSet, v model.HoneyHarvest) graphql.Marshaler {
+	return ec._HoneyHarvest(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNHoneyHarvest2ᚕᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHoneyHarvestᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.HoneyHarvest) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNHoneyHarvest2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHoneyHarvest(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNHoneyHarvest2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHoneyHarvest(ctx context.Context, sel ast.SelectionSet, v *model.HoneyHarvest) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._HoneyHarvest(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNID2int(ctx context.Context, v any) (int, error) {
@@ -22498,6 +23349,42 @@ func (ec *executionContext) marshalOID2int(ctx context.Context, sel ast.Selectio
 	_ = ctx
 	res := graphql.MarshalInt(v)
 	return res
+}
+
+func (ec *executionContext) unmarshalOID2ᚕstringᚄ(ctx context.Context, v any) ([]string, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var vSlice []any
+	vSlice = graphql.CoerceList(v)
+	var err error
+	res := make([]string, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNID2string(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalOID2ᚕstringᚄ(ctx context.Context, sel ast.SelectionSet, v []string) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := make(graphql.Array, len(v))
+	for i := range v {
+		ret[i] = ec.marshalNID2string(ctx, sel, v[i])
+	}
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) unmarshalOID2ᚖint(ctx context.Context, v any) (*int, error) {

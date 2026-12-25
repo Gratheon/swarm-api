@@ -72,6 +72,9 @@ type Query {
   "Queens stored in warehouse (family records not assigned to any hive)"
   warehouseQueens: [Family!]!
 
+  "Honey harvests of the authenticated user, newest first. Optionally limited to one hive"
+  honeyHarvests(hiveId: ID): [HoneyHarvest!]!
+
   "Chronological change history entries for a hive"
   hiveLogs(hiveId: ID!, limit: Int): [HiveLog!]!
 
@@ -247,6 +250,18 @@ type Mutation {
   "Soft-delete a queen from warehouse storage"
   deleteWarehouseQueen(familyId: ID!): Boolean
 
+  """
+  Take frames with honey out of a hive. In one transaction removes the frames and sections
+  from the hive, adds them to the warehouse and stores the harvest with a hive log entry.
+  """
+  harvestHoney(input: HarvestHoneyInput!): HoneyHarvest!
+
+  "Set the weight of extracted honey, null means it is not weighed yet"
+  setHoneyHarvestWeight(id: ID!, honeyKg: Float): HoneyHarvest!
+
+  "Soft-delete a harvest record. Frames stay in the warehouse"
+  deleteHoneyHarvest(id: ID!): Boolean!
+
   "Add a history log entry for a hive"
   addHiveLog(log: HiveLogInput!): HiveLog!
 
@@ -261,6 +276,32 @@ type Mutation {
 
   "Soft-delete a free-form calendar event"
   deleteCalendarEvent(id: ID!): Boolean!
+}
+
+type HoneyHarvest {
+  id: ID!
+  hiveId: ID!
+  hiveNumber: Int
+  apiaryId: ID
+  apiaryName: String
+  "Calendar day in YYYY-MM-DD format"
+  harvestedOn: String!
+  "Number of frames with comb that were taken from the hive"
+  frameCount: Int!
+  "Weight of extracted honey, null until it is weighed"
+  honeyKg: Float
+}
+
+input HarvestHoneyInput {
+  hiveId: ID!
+  "Deep and super sections to take off together with all their frames"
+  boxIds: [ID!]
+  "Separate frames with comb to take, their sections stay in the hive"
+  frameIds: [ID!]
+  "Calendar day in YYYY-MM-DD format"
+  harvestedOn: String!
+  "Weight of extracted honey, can be set later"
+  honeyKg: Float
 }
 
 enum WarehouseModuleType {
