@@ -9,6 +9,12 @@ schema {
 
 "The query type, represents all of the entry points into our object graph"
 type Query {
+  "Hive transfers started by the authenticated user, newest first. Includes finished ones"
+  hiveTransfers: [HiveTransfer!]!
+
+  "What the invitation link offers, null if the link is expired or already used"
+  hiveTransferPreview(token: String!): HiveTransferPreview
+
   "Get a single hive by ID, returns null if not found or user doesn't have access"
   hive(id: ID!): Hive
 
@@ -84,6 +90,18 @@ type Query {
 
 "The mutation type, represents all updates we can make to our data"
 type Mutation {
+  "Offer a hive with its history to another person. Sends an invitation email, the recipient may have no account yet"
+  createHiveTransfer(hiveId: ID!, recipientEmail: String!): HiveTransfer!
+
+  "Withdraw a transfer that is not accepted yet"
+  cancelHiveTransfer(id: ID!): Boolean!
+
+  "Take ownership of the hive from the invitation link and place it into own apiary"
+  acceptHiveTransfer(token: String!, apiaryId: ID!): Hive
+
+  "Refuse the hive from the invitation link"
+  declineHiveTransfer(token: String!): Boolean!
+
   "Create a new apiary (beekeeping location)"
   addApiary(apiary: ApiaryInput!): Apiary
 
@@ -976,4 +994,36 @@ input ApiaryObstacleInput {
   rotation: Float
   "Optional descriptive label"
   label: String
+}
+
+enum HiveTransferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
+"Hand-over of a hive to another user, as seen by the previous owner"
+type HiveTransfer {
+  id: ID!
+  hiveId: ID!
+  "Number of the hive when the transfer was started"
+  hiveNumber: Int
+  recipientEmail: String!
+  status: HiveTransferStatus!
+  expiresAt: DateTime!
+  createdAt: DateTime!
+  acceptedAt: DateTime
+}
+
+"Offered hive, as seen by the holder of the invitation link"
+type HiveTransferPreview {
+  hiveNumber: Int
+  queenName: String
+  boxCount: Int!
+  inspectionCount: Int!
+  expiresAt: DateTime!
+  "true if the link was opened by the person who sent it"
+  isOwn: Boolean!
 }

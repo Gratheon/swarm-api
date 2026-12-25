@@ -8,6 +8,8 @@ services:
     environment:
       ENV_ID: prod
       SERVICE_NAME: swarm-api
+      USER_CYCLE_URL: http://127.0.0.1:4000
+      IMAGE_SPLITTER_URL: http://127.0.0.1:8800
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://localhost:4318}
       OTEL_SERVICE_NAME: swarm-api
       OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=prod,service.namespace=gratheon

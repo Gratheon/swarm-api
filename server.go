@@ -72,6 +72,7 @@ func main() {
 	logger.Info("Connecting to DB")
 	rootResolver := &graph.Resolver{}
 	rootResolver.ConnectToDB()
+	go rootResolver.RetryHiveTransferMedia(context.Background())
 
 	gqlGenConfig := generated.Config{Resolvers: rootResolver}
 	gqlGenServer := handler.NewDefaultServer(generated.NewExecutableSchema(gqlGenConfig))

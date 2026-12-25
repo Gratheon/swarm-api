@@ -22,6 +22,7 @@ var femaleNamesJSONString string // Embed as string from the same directory
 
 type Resolver struct {
 	Db             *sqlx.DB
+	Services       serviceCaller
 	femaleNamesMap map[string][]string // Add map to resolver
 }
 
@@ -55,4 +56,14 @@ func (r *Resolver) ConnectToDB() {
 	db.SetConnMaxIdleTime(5 * time.Minute)
 
 	r.Db = db
+
+	viper.SetDefault("user_cycle_url", "http://user-cycle:4000")
+	viper.SetDefault("image_splitter_url", "http://image-splitter:8800")
+	r.Services = &signedServiceClient{
+		key: []byte(viper.GetString("jwt_key")),
+		urls: map[string]string{
+			serviceUserCycle:     viper.GetString("user_cycle_url"),
+			serviceImageSplitter: viper.GetString("image_splitter_url"),
+		},
+	}
 }

@@ -179,6 +179,17 @@ type HiveLogUpdateInput struct {
 	RelatedHives []*HiveLogRelatedHiveInput `json:"relatedHives,omitempty"`
 }
 
+// Offered hive, as seen by the holder of the invitation link
+type HiveTransferPreview struct {
+	HiveNumber      *int    `json:"hiveNumber,omitempty"`
+	QueenName       *string `json:"queenName,omitempty"`
+	BoxCount        int     `json:"boxCount"`
+	InspectionCount int     `json:"inspectionCount"`
+	ExpiresAt       string  `json:"expiresAt"`
+	// true if the link was opened by the person who sent it
+	IsOwn bool `json:"isOwn"`
+}
+
 // Input for updating existing hive details
 type HiveUpdateInput struct {
 	ID string `json:"id"`
@@ -479,6 +490,67 @@ func (e *HiveSortBy) UnmarshalJSON(b []byte) error {
 }
 
 func (e HiveSortBy) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type HiveTransferStatus string
+
+const (
+	HiveTransferStatusPending   HiveTransferStatus = "PENDING"
+	HiveTransferStatusAccepted  HiveTransferStatus = "ACCEPTED"
+	HiveTransferStatusDeclined  HiveTransferStatus = "DECLINED"
+	HiveTransferStatusCancelled HiveTransferStatus = "CANCELLED"
+	HiveTransferStatusExpired   HiveTransferStatus = "EXPIRED"
+)
+
+var AllHiveTransferStatus = []HiveTransferStatus{
+	HiveTransferStatusPending,
+	HiveTransferStatusAccepted,
+	HiveTransferStatusDeclined,
+	HiveTransferStatusCancelled,
+	HiveTransferStatusExpired,
+}
+
+func (e HiveTransferStatus) IsValid() bool {
+	switch e {
+	case HiveTransferStatusPending, HiveTransferStatusAccepted, HiveTransferStatusDeclined, HiveTransferStatusCancelled, HiveTransferStatusExpired:
+		return true
+	}
+	return false
+}
+
+func (e HiveTransferStatus) String() string {
+	return string(e)
+}
+
+func (e *HiveTransferStatus) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = HiveTransferStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid HiveTransferStatus", str)
+	}
+	return nil
+}
+
+func (e HiveTransferStatus) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *HiveTransferStatus) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e HiveTransferStatus) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

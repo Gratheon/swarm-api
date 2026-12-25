@@ -258,6 +258,26 @@ type ComplexityRoot struct {
 		Y        func(childComplexity int) int
 	}
 
+	HiveTransfer struct {
+		AcceptedAt     func(childComplexity int) int
+		CreatedAt      func(childComplexity int) int
+		ExpiresAt      func(childComplexity int) int
+		HiveID         func(childComplexity int) int
+		HiveNumber     func(childComplexity int) int
+		ID             func(childComplexity int) int
+		RecipientEmail func(childComplexity int) int
+		Status         func(childComplexity int) int
+	}
+
+	HiveTransferPreview struct {
+		BoxCount        func(childComplexity int) int
+		ExpiresAt       func(childComplexity int) int
+		HiveNumber      func(childComplexity int) int
+		InspectionCount func(childComplexity int) int
+		IsOwn           func(childComplexity int) int
+		QueenName       func(childComplexity int) int
+	}
+
 	HoneyHarvest struct {
 		ApiaryID    func(childComplexity int) int
 		ApiaryName  func(childComplexity int) int
@@ -277,6 +297,7 @@ type ComplexityRoot struct {
 	}
 
 	Mutation struct {
+		AcceptHiveTransfer                   func(childComplexity int, token string, apiaryID string) int
 		AddApiary                            func(childComplexity int, apiary model.ApiaryInput) int
 		AddApiaryObstacle                    func(childComplexity int, apiaryID string, obstacle model.ApiaryObstacleInput) int
 		AddBox                               func(childComplexity int, hiveID string, position int, color *string, typeArg model.BoxType, holeCount *int) int
@@ -291,13 +312,16 @@ type ComplexityRoot struct {
 		AdjustWarehouseFrameInventory        func(childComplexity int, boxID string, frameType model.FrameType, delta int) int
 		AdjustWarehouseFrameInventoryByFrame func(childComplexity int, frameID string, delta int) int
 		AssignQueenFromWarehouse             func(childComplexity int, hiveID string, familyID string) int
+		CancelHiveTransfer                   func(childComplexity int, id string) int
 		CreateBoxSystem                      func(childComplexity int, name string) int
+		CreateHiveTransfer                   func(childComplexity int, hiveID string, recipientEmail string) int
 		DeactivateApiary                     func(childComplexity int, id string) int
 		DeactivateBox                        func(childComplexity int, id string) int
 		DeactivateBoxSystem                  func(childComplexity int, id string, replacementSystemID *string) int
 		DeactivateDevice                     func(childComplexity int, id string) int
 		DeactivateFrame                      func(childComplexity int, id string) int
 		DeactivateHive                       func(childComplexity int, id string) int
+		DeclineHiveTransfer                  func(childComplexity int, token string) int
 		DeleteApiaryObstacle                 func(childComplexity int, id string) int
 		DeleteCalendarEvent                  func(childComplexity int, id string) int
 		DeleteHiveLog                        func(childComplexity int, id string) int
@@ -348,6 +372,8 @@ type ComplexityRoot struct {
 		HiveFrameSide           func(childComplexity int, id string) int
 		HiveLogs                func(childComplexity int, hiveID string, limit *int) int
 		HivePlacements          func(childComplexity int, apiaryID string) int
+		HiveTransferPreview     func(childComplexity int, token string) int
+		HiveTransfers           func(childComplexity int) int
 		HoneyHarvests           func(childComplexity int, hiveID *string) int
 		Inspection              func(childComplexity int, inspectionID string) int
 		Inspections             func(childComplexity int, hiveID string, limit *int) int
@@ -462,6 +488,10 @@ type HiveResolver interface {
 	MergedFromHives(ctx context.Context, obj *model.Hive) ([]*model.Hive, error)
 }
 type MutationResolver interface {
+	CreateHiveTransfer(ctx context.Context, hiveID string, recipientEmail string) (*model.HiveTransfer, error)
+	CancelHiveTransfer(ctx context.Context, id string) (bool, error)
+	AcceptHiveTransfer(ctx context.Context, token string, apiaryID string) (*model.Hive, error)
+	DeclineHiveTransfer(ctx context.Context, token string) (bool, error)
 	AddApiary(ctx context.Context, apiary model.ApiaryInput) (*model.Apiary, error)
 	UpdateApiary(ctx context.Context, id string, apiary model.ApiaryInput) (*model.Apiary, error)
 	DeactivateApiary(ctx context.Context, id string) (*bool, error)
@@ -518,6 +548,8 @@ type MutationResolver interface {
 	DeleteCalendarEvent(ctx context.Context, id string) (bool, error)
 }
 type QueryResolver interface {
+	HiveTransfers(ctx context.Context) ([]*model.HiveTransfer, error)
+	HiveTransferPreview(ctx context.Context, token string) (*model.HiveTransferPreview, error)
 	Hive(ctx context.Context, id string) (*model.Hive, error)
 	Apiary(ctx context.Context, id string) (*model.Apiary, error)
 	HiveFrame(ctx context.Context, id string) (*model.Frame, error)
@@ -1489,6 +1521,92 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.HivePlacement.Y(childComplexity), true
 
+	case "HiveTransfer.acceptedAt":
+		if e.ComplexityRoot.HiveTransfer.AcceptedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransfer.AcceptedAt(childComplexity), true
+	case "HiveTransfer.createdAt":
+		if e.ComplexityRoot.HiveTransfer.CreatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransfer.CreatedAt(childComplexity), true
+	case "HiveTransfer.expiresAt":
+		if e.ComplexityRoot.HiveTransfer.ExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransfer.ExpiresAt(childComplexity), true
+	case "HiveTransfer.hiveId":
+		if e.ComplexityRoot.HiveTransfer.HiveID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransfer.HiveID(childComplexity), true
+	case "HiveTransfer.hiveNumber":
+		if e.ComplexityRoot.HiveTransfer.HiveNumber == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransfer.HiveNumber(childComplexity), true
+	case "HiveTransfer.id":
+		if e.ComplexityRoot.HiveTransfer.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransfer.ID(childComplexity), true
+	case "HiveTransfer.recipientEmail":
+		if e.ComplexityRoot.HiveTransfer.RecipientEmail == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransfer.RecipientEmail(childComplexity), true
+	case "HiveTransfer.status":
+		if e.ComplexityRoot.HiveTransfer.Status == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransfer.Status(childComplexity), true
+
+	case "HiveTransferPreview.boxCount":
+		if e.ComplexityRoot.HiveTransferPreview.BoxCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransferPreview.BoxCount(childComplexity), true
+	case "HiveTransferPreview.expiresAt":
+		if e.ComplexityRoot.HiveTransferPreview.ExpiresAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransferPreview.ExpiresAt(childComplexity), true
+	case "HiveTransferPreview.hiveNumber":
+		if e.ComplexityRoot.HiveTransferPreview.HiveNumber == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransferPreview.HiveNumber(childComplexity), true
+	case "HiveTransferPreview.inspectionCount":
+		if e.ComplexityRoot.HiveTransferPreview.InspectionCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransferPreview.InspectionCount(childComplexity), true
+	case "HiveTransferPreview.isOwn":
+		if e.ComplexityRoot.HiveTransferPreview.IsOwn == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransferPreview.IsOwn(childComplexity), true
+	case "HiveTransferPreview.queenName":
+		if e.ComplexityRoot.HiveTransferPreview.QueenName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.HiveTransferPreview.QueenName(childComplexity), true
+
 	case "HoneyHarvest.apiaryId":
 		if e.ComplexityRoot.HoneyHarvest.ApiaryID == nil {
 			break
@@ -1563,6 +1681,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Inspection.ID(childComplexity), true
 
+	case "Mutation.acceptHiveTransfer":
+		if e.ComplexityRoot.Mutation.AcceptHiveTransfer == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_acceptHiveTransfer_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AcceptHiveTransfer(childComplexity, args["token"].(string), args["apiaryId"].(string)), true
 	case "Mutation.addApiary":
 		if e.ComplexityRoot.Mutation.AddApiary == nil {
 			break
@@ -1717,6 +1846,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AssignQueenFromWarehouse(childComplexity, args["hiveId"].(string), args["familyId"].(string)), true
+	case "Mutation.cancelHiveTransfer":
+		if e.ComplexityRoot.Mutation.CancelHiveTransfer == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_cancelHiveTransfer_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.CancelHiveTransfer(childComplexity, args["id"].(string)), true
 	case "Mutation.createBoxSystem":
 		if e.ComplexityRoot.Mutation.CreateBoxSystem == nil {
 			break
@@ -1728,6 +1868,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.CreateBoxSystem(childComplexity, args["name"].(string)), true
+	case "Mutation.createHiveTransfer":
+		if e.ComplexityRoot.Mutation.CreateHiveTransfer == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_createHiveTransfer_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.CreateHiveTransfer(childComplexity, args["hiveId"].(string), args["recipientEmail"].(string)), true
 	case "Mutation.deactivateApiary":
 		if e.ComplexityRoot.Mutation.DeactivateApiary == nil {
 			break
@@ -1794,6 +1945,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.DeactivateHive(childComplexity, args["id"].(string)), true
+	case "Mutation.declineHiveTransfer":
+		if e.ComplexityRoot.Mutation.DeclineHiveTransfer == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_declineHiveTransfer_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DeclineHiveTransfer(childComplexity, args["token"].(string)), true
 	case "Mutation.deleteApiaryObstacle":
 		if e.ComplexityRoot.Mutation.DeleteApiaryObstacle == nil {
 			break
@@ -2292,6 +2454,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.HivePlacements(childComplexity, args["apiaryId"].(string)), true
+	case "Query.hiveTransferPreview":
+		if e.ComplexityRoot.Query.HiveTransferPreview == nil {
+			break
+		}
+
+		args, err := ec.field_Query_hiveTransferPreview_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.HiveTransferPreview(childComplexity, args["token"].(string)), true
+	case "Query.hiveTransfers":
+		if e.ComplexityRoot.Query.HiveTransfers == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.HiveTransfers(childComplexity), true
 	case "Query.honeyHarvests":
 		if e.ComplexityRoot.Query.HoneyHarvests == nil {
 			break
@@ -2719,6 +2898,12 @@ schema {
 
 "The query type, represents all of the entry points into our object graph"
 type Query {
+  "Hive transfers started by the authenticated user, newest first. Includes finished ones"
+  hiveTransfers: [HiveTransfer!]!
+
+  "What the invitation link offers, null if the link is expired or already used"
+  hiveTransferPreview(token: String!): HiveTransferPreview
+
   "Get a single hive by ID, returns null if not found or user doesn't have access"
   hive(id: ID!): Hive
 
@@ -2794,6 +2979,18 @@ type Query {
 
 "The mutation type, represents all updates we can make to our data"
 type Mutation {
+  "Offer a hive with its history to another person. Sends an invitation email, the recipient may have no account yet"
+  createHiveTransfer(hiveId: ID!, recipientEmail: String!): HiveTransfer!
+
+  "Withdraw a transfer that is not accepted yet"
+  cancelHiveTransfer(id: ID!): Boolean!
+
+  "Take ownership of the hive from the invitation link and place it into own apiary"
+  acceptHiveTransfer(token: String!, apiaryId: ID!): Hive
+
+  "Refuse the hive from the invitation link"
+  declineHiveTransfer(token: String!): Boolean!
+
   "Create a new apiary (beekeeping location)"
   addApiary(apiary: ApiaryInput!): Apiary
 
@@ -3687,6 +3884,38 @@ input ApiaryObstacleInput {
   "Optional descriptive label"
   label: String
 }
+
+enum HiveTransferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
+"Hand-over of a hive to another user, as seen by the previous owner"
+type HiveTransfer {
+  id: ID!
+  hiveId: ID!
+  "Number of the hive when the transfer was started"
+  hiveNumber: Int
+  recipientEmail: String!
+  status: HiveTransferStatus!
+  expiresAt: DateTime!
+  createdAt: DateTime!
+  acceptedAt: DateTime
+}
+
+"Offered hive, as seen by the holder of the invitation link"
+type HiveTransferPreview {
+  hiveNumber: Int
+  queenName: String
+  boxCount: Int!
+  inspectionCount: Int!
+  expiresAt: DateTime!
+  "true if the link was opened by the person who sent it"
+  isOwn: Boolean!
+}
 `, BuiltIn: false},
 	{Name: "../../federation/directives.graphql", Input: `
 	directive @key(fields: _FieldSet!) repeatable on OBJECT | INTERFACE
@@ -3758,6 +3987,22 @@ func (ec *executionContext) field_Entity_findHiveByID_args(ctx context.Context, 
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_acceptHiveTransfer_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "token", ec.unmarshalNString2string)
+	if err != nil {
+		return nil, err
+	}
+	args["token"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "apiaryId", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["apiaryId"] = arg1
 	return args, nil
 }
 
@@ -3975,6 +4220,17 @@ func (ec *executionContext) field_Mutation_assignQueenFromWarehouse_args(ctx con
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_cancelHiveTransfer_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_createBoxSystem_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -3983,6 +4239,22 @@ func (ec *executionContext) field_Mutation_createBoxSystem_args(ctx context.Cont
 		return nil, err
 	}
 	args["name"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_createHiveTransfer_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "hiveId", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["hiveId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "recipientEmail", ec.unmarshalNString2string)
+	if err != nil {
+		return nil, err
+	}
+	args["recipientEmail"] = arg1
 	return args, nil
 }
 
@@ -4054,6 +4326,17 @@ func (ec *executionContext) field_Mutation_deactivateHive_args(ctx context.Conte
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_declineHiveTransfer_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "token", ec.unmarshalNString2string)
+	if err != nil {
+		return nil, err
+	}
+	args["token"] = arg0
 	return args, nil
 }
 
@@ -4728,6 +5011,17 @@ func (ec *executionContext) field_Query_hivePlacements_args(ctx context.Context,
 		return nil, err
 	}
 	args["apiaryId"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_hiveTransferPreview_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "token", ec.unmarshalNString2string)
+	if err != nil {
+		return nil, err
+	}
+	args["token"] = arg0
 	return args, nil
 }
 
@@ -9862,6 +10156,412 @@ func (ec *executionContext) fieldContext_HivePlacement_rotation(_ context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _HiveTransfer_id(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransfer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransfer_id,
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransfer_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransfer",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransfer_hiveId(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransfer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransfer_hiveId,
+		func(ctx context.Context) (any, error) {
+			return obj.HiveID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransfer_hiveId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransfer",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransfer_hiveNumber(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransfer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransfer_hiveNumber,
+		func(ctx context.Context) (any, error) {
+			return obj.HiveNumber, nil
+		},
+		nil,
+		ec.marshalOInt2ᚖint,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransfer_hiveNumber(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransfer",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransfer_recipientEmail(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransfer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransfer_recipientEmail,
+		func(ctx context.Context) (any, error) {
+			return obj.RecipientEmail, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransfer_recipientEmail(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransfer",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransfer_status(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransfer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransfer_status,
+		func(ctx context.Context) (any, error) {
+			return obj.Status, nil
+		},
+		nil,
+		ec.marshalNHiveTransferStatus2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransferStatus,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransfer_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransfer",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type HiveTransferStatus does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransfer_expiresAt(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransfer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransfer_expiresAt,
+		func(ctx context.Context) (any, error) {
+			return obj.ExpiresAt, nil
+		},
+		nil,
+		ec.marshalNDateTime2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransfer_expiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransfer",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type DateTime does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransfer_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransfer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransfer_createdAt,
+		func(ctx context.Context) (any, error) {
+			return obj.CreatedAt, nil
+		},
+		nil,
+		ec.marshalNDateTime2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransfer_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransfer",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type DateTime does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransfer_acceptedAt(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransfer) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransfer_acceptedAt,
+		func(ctx context.Context) (any, error) {
+			return obj.AcceptedAt, nil
+		},
+		nil,
+		ec.marshalODateTime2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransfer_acceptedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransfer",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type DateTime does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransferPreview_hiveNumber(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransferPreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransferPreview_hiveNumber,
+		func(ctx context.Context) (any, error) {
+			return obj.HiveNumber, nil
+		},
+		nil,
+		ec.marshalOInt2ᚖint,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransferPreview_hiveNumber(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransferPreview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransferPreview_queenName(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransferPreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransferPreview_queenName,
+		func(ctx context.Context) (any, error) {
+			return obj.QueenName, nil
+		},
+		nil,
+		ec.marshalOString2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransferPreview_queenName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransferPreview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransferPreview_boxCount(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransferPreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransferPreview_boxCount,
+		func(ctx context.Context) (any, error) {
+			return obj.BoxCount, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransferPreview_boxCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransferPreview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransferPreview_inspectionCount(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransferPreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransferPreview_inspectionCount,
+		func(ctx context.Context) (any, error) {
+			return obj.InspectionCount, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransferPreview_inspectionCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransferPreview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransferPreview_expiresAt(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransferPreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransferPreview_expiresAt,
+		func(ctx context.Context) (any, error) {
+			return obj.ExpiresAt, nil
+		},
+		nil,
+		ec.marshalNDateTime2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransferPreview_expiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransferPreview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type DateTime does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _HiveTransferPreview_isOwn(ctx context.Context, field graphql.CollectedField, obj *model.HiveTransferPreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_HiveTransferPreview_isOwn,
+		func(ctx context.Context) (any, error) {
+			return obj.IsOwn, nil
+		},
+		nil,
+		ec.marshalNBoolean2bool,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_HiveTransferPreview_isOwn(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "HiveTransferPreview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _HoneyHarvest_id(ctx context.Context, field graphql.CollectedField, obj *model.HoneyHarvest) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -10206,6 +10906,236 @@ func (ec *executionContext) fieldContext_Inspection_added(_ context.Context, fie
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type DateTime does not have child fields")
 		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_createHiveTransfer(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_createHiveTransfer,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().CreateHiveTransfer(ctx, fc.Args["hiveId"].(string), fc.Args["recipientEmail"].(string))
+		},
+		nil,
+		ec.marshalNHiveTransfer2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransfer,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_createHiveTransfer(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_HiveTransfer_id(ctx, field)
+			case "hiveId":
+				return ec.fieldContext_HiveTransfer_hiveId(ctx, field)
+			case "hiveNumber":
+				return ec.fieldContext_HiveTransfer_hiveNumber(ctx, field)
+			case "recipientEmail":
+				return ec.fieldContext_HiveTransfer_recipientEmail(ctx, field)
+			case "status":
+				return ec.fieldContext_HiveTransfer_status(ctx, field)
+			case "expiresAt":
+				return ec.fieldContext_HiveTransfer_expiresAt(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_HiveTransfer_createdAt(ctx, field)
+			case "acceptedAt":
+				return ec.fieldContext_HiveTransfer_acceptedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type HiveTransfer", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_createHiveTransfer_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_cancelHiveTransfer(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_cancelHiveTransfer,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().CancelHiveTransfer(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		ec.marshalNBoolean2bool,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_cancelHiveTransfer(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_cancelHiveTransfer_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_acceptHiveTransfer(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_acceptHiveTransfer,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AcceptHiveTransfer(ctx, fc.Args["token"].(string), fc.Args["apiaryId"].(string))
+		},
+		nil,
+		ec.marshalOHive2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHive,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_acceptHiveTransfer(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_Hive_id(ctx, field)
+			case "hiveType":
+				return ec.fieldContext_Hive_hiveType(ctx, field)
+			case "boxSystemId":
+				return ec.fieldContext_Hive_boxSystemId(ctx, field)
+			case "hiveNumber":
+				return ec.fieldContext_Hive_hiveNumber(ctx, field)
+			case "notes":
+				return ec.fieldContext_Hive_notes(ctx, field)
+			case "boxes":
+				return ec.fieldContext_Hive_boxes(ctx, field)
+			case "family":
+				return ec.fieldContext_Hive_family(ctx, field)
+			case "families":
+				return ec.fieldContext_Hive_families(ctx, field)
+			case "boxCount":
+				return ec.fieldContext_Hive_boxCount(ctx, field)
+			case "inspectionCount":
+				return ec.fieldContext_Hive_inspectionCount(ctx, field)
+			case "status":
+				return ec.fieldContext_Hive_status(ctx, field)
+			case "added":
+				return ec.fieldContext_Hive_added(ctx, field)
+			case "isNew":
+				return ec.fieldContext_Hive_isNew(ctx, field)
+			case "lastInspection":
+				return ec.fieldContext_Hive_lastInspection(ctx, field)
+			case "collapse_date":
+				return ec.fieldContext_Hive_collapse_date(ctx, field)
+			case "collapse_cause":
+				return ec.fieldContext_Hive_collapse_cause(ctx, field)
+			case "parentHive":
+				return ec.fieldContext_Hive_parentHive(ctx, field)
+			case "splitDate":
+				return ec.fieldContext_Hive_splitDate(ctx, field)
+			case "childHives":
+				return ec.fieldContext_Hive_childHives(ctx, field)
+			case "mergedIntoHive":
+				return ec.fieldContext_Hive_mergedIntoHive(ctx, field)
+			case "mergeDate":
+				return ec.fieldContext_Hive_mergeDate(ctx, field)
+			case "mergeType":
+				return ec.fieldContext_Hive_mergeType(ctx, field)
+			case "mergedFromHives":
+				return ec.fieldContext_Hive_mergedFromHives(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Hive", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_acceptHiveTransfer_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_declineHiveTransfer(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_declineHiveTransfer,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DeclineHiveTransfer(ctx, fc.Args["token"].(string))
+		},
+		nil,
+		ec.marshalNBoolean2bool,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_declineHiveTransfer(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_declineHiveTransfer_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
 	}
 	return fc, nil
 }
@@ -13118,6 +14048,108 @@ func (ec *executionContext) fieldContext_Mutation_deleteCalendarEvent(ctx contex
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_deleteCalendarEvent_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_hiveTransfers(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_hiveTransfers,
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().HiveTransfers(ctx)
+		},
+		nil,
+		ec.marshalNHiveTransfer2ᚕᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransferᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_hiveTransfers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_HiveTransfer_id(ctx, field)
+			case "hiveId":
+				return ec.fieldContext_HiveTransfer_hiveId(ctx, field)
+			case "hiveNumber":
+				return ec.fieldContext_HiveTransfer_hiveNumber(ctx, field)
+			case "recipientEmail":
+				return ec.fieldContext_HiveTransfer_recipientEmail(ctx, field)
+			case "status":
+				return ec.fieldContext_HiveTransfer_status(ctx, field)
+			case "expiresAt":
+				return ec.fieldContext_HiveTransfer_expiresAt(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_HiveTransfer_createdAt(ctx, field)
+			case "acceptedAt":
+				return ec.fieldContext_HiveTransfer_acceptedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type HiveTransfer", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_hiveTransferPreview(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_hiveTransferPreview,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().HiveTransferPreview(ctx, fc.Args["token"].(string))
+		},
+		nil,
+		ec.marshalOHiveTransferPreview2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransferPreview,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_hiveTransferPreview(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "hiveNumber":
+				return ec.fieldContext_HiveTransferPreview_hiveNumber(ctx, field)
+			case "queenName":
+				return ec.fieldContext_HiveTransferPreview_queenName(ctx, field)
+			case "boxCount":
+				return ec.fieldContext_HiveTransferPreview_boxCount(ctx, field)
+			case "inspectionCount":
+				return ec.fieldContext_HiveTransferPreview_inspectionCount(ctx, field)
+			case "expiresAt":
+				return ec.fieldContext_HiveTransferPreview_expiresAt(ctx, field)
+			case "isOwn":
+				return ec.fieldContext_HiveTransferPreview_isOwn(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type HiveTransferPreview", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_hiveTransferPreview_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -19956,6 +20988,132 @@ func (ec *executionContext) _HivePlacement(ctx context.Context, sel ast.Selectio
 	return out
 }
 
+var hiveTransferImplementors = []string{"HiveTransfer"}
+
+func (ec *executionContext) _HiveTransfer(ctx context.Context, sel ast.SelectionSet, obj *model.HiveTransfer) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, hiveTransferImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("HiveTransfer")
+		case "id":
+			out.Values[i] = ec._HiveTransfer_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "hiveId":
+			out.Values[i] = ec._HiveTransfer_hiveId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "hiveNumber":
+			out.Values[i] = ec._HiveTransfer_hiveNumber(ctx, field, obj)
+		case "recipientEmail":
+			out.Values[i] = ec._HiveTransfer_recipientEmail(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "status":
+			out.Values[i] = ec._HiveTransfer_status(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "expiresAt":
+			out.Values[i] = ec._HiveTransfer_expiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createdAt":
+			out.Values[i] = ec._HiveTransfer_createdAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "acceptedAt":
+			out.Values[i] = ec._HiveTransfer_acceptedAt(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.ProcessDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var hiveTransferPreviewImplementors = []string{"HiveTransferPreview"}
+
+func (ec *executionContext) _HiveTransferPreview(ctx context.Context, sel ast.SelectionSet, obj *model.HiveTransferPreview) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, hiveTransferPreviewImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("HiveTransferPreview")
+		case "hiveNumber":
+			out.Values[i] = ec._HiveTransferPreview_hiveNumber(ctx, field, obj)
+		case "queenName":
+			out.Values[i] = ec._HiveTransferPreview_queenName(ctx, field, obj)
+		case "boxCount":
+			out.Values[i] = ec._HiveTransferPreview_boxCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "inspectionCount":
+			out.Values[i] = ec._HiveTransferPreview_inspectionCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "expiresAt":
+			out.Values[i] = ec._HiveTransferPreview_expiresAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "isOwn":
+			out.Values[i] = ec._HiveTransferPreview_isOwn(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.ProcessDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var honeyHarvestImplementors = []string{"HoneyHarvest"}
 
 func (ec *executionContext) _HoneyHarvest(ctx context.Context, sel ast.SelectionSet, obj *model.HoneyHarvest) graphql.Marshaler {
@@ -20091,6 +21249,31 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("Mutation")
+		case "createHiveTransfer":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_createHiveTransfer(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cancelHiveTransfer":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_cancelHiveTransfer(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "acceptHiveTransfer":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_acceptHiveTransfer(ctx, field)
+			})
+		case "declineHiveTransfer":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_declineHiveTransfer(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "addApiary":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_addApiary(ctx, field)
@@ -20418,6 +21601,47 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("Query")
+		case "hiveTransfers":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_hiveTransfers(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "hiveTransferPreview":
+			field := field
+
+			innerFunc := func(ctx context.Context, _ *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_hiveTransferPreview(ctx, field)
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "hive":
 			field := field
 
@@ -22330,6 +23554,46 @@ func (ec *executionContext) unmarshalNHiveLogUpdateInput2githubᚗcomᚋGratheon
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNHiveTransfer2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransfer(ctx context.Context, sel ast.SelectionSet, v model.HiveTransfer) graphql.Marshaler {
+	return ec._HiveTransfer(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNHiveTransfer2ᚕᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransferᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.HiveTransfer) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNHiveTransfer2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransfer(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNHiveTransfer2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransfer(ctx context.Context, sel ast.SelectionSet, v *model.HiveTransfer) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._HiveTransfer(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNHiveTransferStatus2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransferStatus(ctx context.Context, v any) (model.HiveTransferStatus, error) {
+	var res model.HiveTransferStatus
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNHiveTransferStatus2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransferStatus(ctx context.Context, sel ast.SelectionSet, v model.HiveTransferStatus) graphql.Marshaler {
+	return v
+}
+
 func (ec *executionContext) unmarshalNHiveType2githubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveType(ctx context.Context, v any) (model.HiveType, error) {
 	var res model.HiveType
 	err := res.UnmarshalGQL(v)
@@ -23321,6 +24585,13 @@ func (ec *executionContext) marshalOHiveSortBy2ᚖgithubᚗcomᚋGratheonᚋswar
 		return graphql.Null
 	}
 	return v
+}
+
+func (ec *executionContext) marshalOHiveTransferPreview2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveTransferPreview(ctx context.Context, sel ast.SelectionSet, v *model.HiveTransferPreview) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._HiveTransferPreview(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalOHiveType2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐHiveType(ctx context.Context, v any) (*model.HiveType, error) {
