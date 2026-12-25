@@ -690,6 +690,8 @@ type Inspection {
 input InspectionInput{
   hiveId: Int!
   data: JSON!
+  "When the hive was inspected (RFC 3339), defaults to the current time"
+  added: DateTime
 }
 
 enum CalendarItemKind {

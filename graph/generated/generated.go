@@ -3287,6 +3287,8 @@ type Inspection {
 input InspectionInput{
   hiveId: Int!
   data: JSON!
+  "When the hive was inspected (RFC 3339), defaults to the current time"
+  added: DateTime
 }
 
 enum CalendarItemKind {
@@ -17167,7 +17169,7 @@ func (ec *executionContext) unmarshalInputInspectionInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"hiveId", "data"}
+	fieldsInOrder := [...]string{"hiveId", "data", "added"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -17188,6 +17190,13 @@ func (ec *executionContext) unmarshalInputInspectionInput(ctx context.Context, o
 				return it, err
 			}
 			it.Data = data
+		case "added":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("added"))
+			data, err := ec.unmarshalODateTime2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Added = data
 		}
 	}
 	return it, nil

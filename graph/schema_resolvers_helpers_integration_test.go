@@ -89,7 +89,7 @@ func newSchemaResolverFixture(t *testing.T, seed bool) *schemaResolverFixture {
 	)
 	require.NoError(t, err)
 
-	inspectionID, err := (&model.Inspection{Db: db, UserID: userID}).Create("{}", fx.hiveID)
+	inspectionID, err := (&model.Inspection{Db: db, UserID: userID}).Create("{}", fx.hiveID, nil)
 	require.NoError(t, err)
 	fx.inspectionID = *inspectionID
 

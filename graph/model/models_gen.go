@@ -181,6 +181,8 @@ type HiveUpdateInput struct {
 type InspectionInput struct {
 	HiveID int    `json:"hiveId"`
 	Data   string `json:"data"`
+	// When the hive was inspected (RFC 3339), defaults to the current time
+	Added *string `json:"added,omitempty"`
 }
 
 // The mutation type, represents all updates we can make to our data

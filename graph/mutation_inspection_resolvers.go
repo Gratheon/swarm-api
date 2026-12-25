@@ -14,7 +14,7 @@ func (r *mutationResolver) AddInspection(ctx context.Context, inspection model.I
 		UserID: uid,
 	}
 
-	id, err := inspectionModel.Create(inspection.Data, inspection.HiveID)
+	id, err := inspectionModel.Create(inspection.Data, inspection.HiveID, inspection.Added)
 	if err != nil {
 		return nil, err
 	}

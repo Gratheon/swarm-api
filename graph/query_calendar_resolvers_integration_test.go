@@ -29,7 +29,7 @@ func TestQueryCalendarResolvers(t *testing.T) {
 
 		otherApiaryID := createTestApiary(t, fx.resolver.Db, otherUserID)
 		otherHiveID := createTestHive(t, fx.resolver.Db, otherUserID, otherApiaryID)
-		otherInspectionID, err := (&model.Inspection{Db: fx.resolver.Db, UserID: otherUserID}).Create("{}", otherHiveID)
+		otherInspectionID, err := (&model.Inspection{Db: fx.resolver.Db, UserID: otherUserID}).Create("{}", otherHiveID, nil)
 		require.NoError(t, err)
 
 		oldInspectionDate := time.Now().UTC().AddDate(0, -3, 0).Format("2006-01-02 15:04:05")
