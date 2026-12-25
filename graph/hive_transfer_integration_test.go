@@ -70,7 +70,7 @@ func newHiveTransferFixture(t *testing.T) *hiveTransferFixture {
 	fx.recipientID = createTestUserID()
 	t.Cleanup(func() { cleanupTestData(t, db, fx.recipientID) })
 	fx.email = "recipient-" + fx.recipientID + "@example.com"
-	fx.recipientCtx = context.WithValue(context.Background(), "userID", fx.recipientID)
+	fx.recipientCtx = context.WithValue(context.Background(), "userID", fx.recipientID) //nolint:staticcheck // resolvers read this key
 	fx.recipientApiaryID = strconv.Itoa(createTestApiary(t, db, fx.recipientID))
 	fx.apiaryID = createTestApiary(t, db, fx.userID)
 	fx.hiveID = createTestHive(t, db, fx.userID, fx.apiaryID)
