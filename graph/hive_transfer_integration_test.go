@@ -54,6 +54,7 @@ func (f *fakeServices) token(t *testing.T) string {
 type hiveTransferFixture struct {
 	*schemaResolverFixture
 	services          *fakeServices
+	scope             *model.HiveTransferScope
 	recipientID       string
 	recipientCtx      context.Context
 	recipientApiaryID string
@@ -93,9 +94,15 @@ func (fx *hiveTransferFixture) count(t *testing.T, query string, args ...interfa
 
 func (fx *hiveTransferFixture) invite(t *testing.T) string {
 	t.Helper()
-	_, err := fx.mutation.CreateHiveTransfer(fx.ctx, fx.hive, fx.email)
+	_, err := fx.mutation.CreateHiveTransfer(fx.ctx, fx.hive, fx.email, fx.scope)
 	require.NoError(t, err)
 	return fx.services.token(t)
+}
+
+// waitForServices waits for the calls made after the commit. The mail is the last one.
+func (fx *hiveTransferFixture) waitForServices(t *testing.T) {
+	t.Helper()
+	require.Eventually(t, func() bool { return fx.services.payload("hive-transfer-accepted") != nil }, 5*time.Second, 20*time.Millisecond)
 }
 
 func TestHiveTransfer(t *testing.T) {
@@ -165,6 +172,8 @@ func TestHiveTransfer(t *testing.T) {
 		media := fx.services.payload("transfer-hive-media").(model.HiveTransferMedia)
 		assert.Equal(t, []int{left, right}, media.FrameSideIDs)
 		assert.Equal(t, []int{boxID}, media.BoxIDs)
+		assert.Len(t, media.InspectionIDs, 1)
+		assert.Empty(t, media.InspectionCopies)
 		assert.Equal(t, fx.userID, strconv.Itoa(media.FromUserID))
 		assert.Equal(t, fx.recipientID, strconv.Itoa(media.ToUserID))
 
@@ -245,13 +254,13 @@ func TestHiveTransfer(t *testing.T) {
 		fx := newHiveTransferFixture(t)
 
 		// ACT + ASSERT
-		_, err := fx.mutation.CreateHiveTransfer(fx.recipientCtx, fx.hive, fx.email)
+		_, err := fx.mutation.CreateHiveTransfer(fx.recipientCtx, fx.hive, fx.email, nil)
 		assert.EqualError(t, err, "hive not found")
-		_, err = fx.mutation.CreateHiveTransfer(fx.ctx, fx.hive, "Name <a@example.com>")
+		_, err = fx.mutation.CreateHiveTransfer(fx.ctx, fx.hive, "Name <a@example.com>", nil)
 		assert.EqualError(t, err, "invalid email")
 
 		token := fx.invite(t)
-		_, err = fx.mutation.CreateHiveTransfer(fx.ctx, fx.hive, fx.email)
+		_, err = fx.mutation.CreateHiveTransfer(fx.ctx, fx.hive, fx.email, nil)
 		assert.EqualError(t, err, "hive already has a pending transfer")
 		_, err = fx.mutation.AcceptHiveTransfer(fx.ctx, token, strconv.Itoa(fx.apiaryID))
 		assert.EqualError(t, err, "you already own this hive")
@@ -313,7 +322,7 @@ func TestHiveTransfer(t *testing.T) {
 			assert.EqualError(t, err, "transfer is expired or already used", name)
 
 			if name != "hive deleted" {
-				_, err = fx.mutation.CreateHiveTransfer(fx.ctx, fx.hive, fx.email)
+				_, err = fx.mutation.CreateHiveTransfer(fx.ctx, fx.hive, fx.email, nil)
 				assert.NoError(t, err, name)
 			}
 		}
@@ -327,7 +336,7 @@ func TestHiveTransfer(t *testing.T) {
 		fx.services.setFailure("hive-transfer-invitation", errors.New("connection refused"))
 
 		// ACT
-		_, err := fx.mutation.CreateHiveTransfer(fx.ctx, fx.hive, fx.email)
+		_, err := fx.mutation.CreateHiveTransfer(fx.ctx, fx.hive, fx.email, nil)
 
 		// ASSERT
 		assert.EqualError(t, err, "could not send the invitation, try again later")
@@ -343,7 +352,7 @@ func TestHiveTransfer(t *testing.T) {
 		fx.services.setFailure("transfer-hive-media", errors.New("connection refused"))
 		_, err := fx.mutation.AcceptHiveTransfer(fx.recipientCtx, fx.invite(t), fx.recipientApiaryID)
 		require.NoError(t, err)
-		require.Eventually(t, func() bool { return fx.services.payload("hive-transfer-accepted") != nil }, 5*time.Second, 20*time.Millisecond)
+		fx.waitForServices(t)
 		assert.Equal(t, 1, fx.count(t, "SELECT COUNT(*) FROM hive_transfers WHERE hive_id=$1 AND media_synced_at IS NULL", fx.hiveID))
 		fx.services.setFailure("transfer-hive-media", nil)
 

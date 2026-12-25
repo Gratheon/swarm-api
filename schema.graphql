@@ -90,13 +90,13 @@ type Query {
 
 "The mutation type, represents all updates we can make to our data"
 type Mutation {
-  "Offer a hive with its history to another person. Sends an invitation email, the recipient may have no account yet"
-  createHiveTransfer(hiveId: ID!, recipientEmail: String!): HiveTransfer!
+  "Offer a hive or only its colony to another person. Sends an invitation email, the recipient may have no account yet. The whole hive is offered if scope is omitted"
+  createHiveTransfer(hiveId: ID!, recipientEmail: String!, scope: HiveTransferScope): HiveTransfer!
 
   "Withdraw a transfer that is not accepted yet"
   cancelHiveTransfer(id: ID!): Boolean!
 
-  "Take ownership of the hive from the invitation link and place it into own apiary"
+  "Take ownership of the hive from the invitation link and place it into own apiary. For a colony returns the new hive created for it"
   acceptHiveTransfer(token: String!, apiaryId: ID!): Hive
 
   "Refuse the hive from the invitation link"
@@ -996,6 +996,13 @@ input ApiaryObstacleInput {
   label: String
 }
 
+enum HiveTransferScope {
+  "Hive with everything in it"
+  HIVE
+  "Queens with their treatments and moves, copies of inspections and of the hive log. The emptied hive stays with the sender"
+  COLONY
+}
+
 enum HiveTransferStatus {
   PENDING
   ACCEPTED
@@ -1007,6 +1014,8 @@ enum HiveTransferStatus {
 "Hand-over of a hive to another user, as seen by the previous owner"
 type HiveTransfer {
   id: ID!
+  scope: HiveTransferScope!
+  "Hive of the sender"
   hiveId: ID!
   "Number of the hive when the transfer was started"
   hiveNumber: Int
@@ -1019,6 +1028,7 @@ type HiveTransfer {
 
 "Offered hive, as seen by the holder of the invitation link"
 type HiveTransferPreview {
+  scope: HiveTransferScope!
   hiveNumber: Int
   queenName: String
   boxCount: Int!

@@ -3,6 +3,7 @@ package graph
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	logger "github.com/Gratheon/log-lib-go"
@@ -27,15 +28,20 @@ func (r *queryResolver) HiveTransferPreview(ctx context.Context, token string) (
 }
 
 // CreateHiveTransfer is the resolver for the createHiveTransfer field.
-func (r *mutationResolver) CreateHiveTransfer(ctx context.Context, hiveID string, recipientEmail string) (*model.HiveTransfer, error) {
+func (r *mutationResolver) CreateHiveTransfer(ctx context.Context, hiveID string, recipientEmail string, scope *model.HiveTransferScope) (*model.HiveTransfer, error) {
 	transfers := r.hiveTransferModel(ctx)
-	transfer, token, err := transfers.Create(ctx, hiveID, recipientEmail)
+	transferScope := model.HiveTransferScopeHive
+	if scope != nil {
+		transferScope = *scope
+	}
+	transfer, token, err := transfers.Create(ctx, hiveID, recipientEmail, transferScope)
 	if err != nil {
 		return nil, err
 	}
 
 	err = r.Services.Call(ctx, serviceUserCycle, "hive-transfer-invitation", map[string]interface{}{
 		"fromUserId":     transfer.UserID,
+		"scope":          transfer.Scope,
 		"recipientEmail": transfer.RecipientEmail,
 		"hiveNumber":     transfer.HiveNumber,
 		"token":          token,
@@ -88,6 +94,7 @@ func (r *mutationResolver) AcceptHiveTransfer(ctx context.Context, token string,
 		r.syncHiveTransferMedia(ctx, media)
 		if err := r.Services.Call(ctx, serviceUserCycle, "hive-transfer-accepted", map[string]interface{}{
 			"fromUserId":     transfer.UserID,
+			"scope":          transfer.Scope,
 			"recipientEmail": transfer.RecipientEmail,
 			"hiveNumber":     transfer.HiveNumber,
 		}); err != nil {
@@ -95,11 +102,15 @@ func (r *mutationResolver) AcceptHiveTransfer(ctx context.Context, token string,
 		}
 	}(context.WithoutCancel(ctx))
 
-	return hives.Get(transfer.HiveID)
+	return hives.Get(strconv.Itoa(media.Media.HiveID))
 }
 
 func (r *Resolver) syncHiveTransferMedia(ctx context.Context, item *model.PendingHiveTransferMedia) {
-	callErr := r.Services.Call(ctx, serviceImageSplitter, "transfer-hive-media", item.Media)
+	action := "transfer-hive-media"
+	if item.Scope == model.HiveTransferScopeColony {
+		action = "copy-inspection-media"
+	}
+	callErr := r.Services.Call(ctx, serviceImageSplitter, action, item.Media)
 	if callErr != nil {
 		logger.ErrorWithContext(ctx, "failed to hand over photos of hive transfer "+item.TransferID+", will retry: "+callErr.Error())
 	}
@@ -109,7 +120,7 @@ func (r *Resolver) syncHiveTransferMedia(ctx context.Context, item *model.Pendin
 }
 
 // RetryHiveTransferMedia hands over photos that could not be handed over on acceptance.
-// It is safe to repeat: image-splitter only touches rows of the previous owner.
+// It is safe to repeat: image-splitter skips photos that are already handed over or copied.
 func (r *Resolver) RetryHiveTransferMedia(ctx context.Context) {
 	ticker := time.NewTicker(hiveTransferRetryInterval)
 	defer ticker.Stop()

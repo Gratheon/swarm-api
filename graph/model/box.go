@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"strconv"
@@ -8,9 +9,9 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-func (r *Box) resolveSpecForHive(tx *sqlx.Tx, hiveID string, boxType BoxType) (*boxSpecLookupRow, error) {
+func (r *Box) resolveSpecForHive(ctx context.Context, tx *sqlx.Tx, hiveID string, boxType BoxType) (*boxSpecLookupRow, error) {
 	var systemID sql.NullInt64
-	err := tx.Get(&systemID, `
+	err := tx.GetContext(ctx, &systemID, `
 		SELECT box_system_id
 		FROM hives
 		WHERE id=$1 AND user_id=$2
@@ -21,12 +22,12 @@ func (r *Box) resolveSpecForHive(tx *sqlx.Tx, hiveID string, boxType BoxType) (*
 	}
 
 	if systemID.Valid {
-		effectiveSystemID, err := resolveEffectiveBoxProfileSystemID(tx, r.UserID, int(systemID.Int64))
+		effectiveSystemID, err := resolveEffectiveBoxProfileSystemID(ctx, tx, r.UserID, int(systemID.Int64))
 		if err != nil {
 			return nil, err
 		}
 
-		spec, err := getBoxSpecForTypeInSystem(tx, r.UserID, effectiveSystemID, boxType)
+		spec, err := getBoxSpecForTypeInSystem(ctx, tx, r.UserID, effectiveSystemID, boxType)
 		if err != nil {
 			return nil, err
 		}
@@ -35,7 +36,7 @@ func (r *Box) resolveSpecForHive(tx *sqlx.Tx, hiveID string, boxType BoxType) (*
 		}
 	}
 
-	return getDefaultBoxSpecForType(tx, r.UserID, boxType)
+	return getDefaultBoxSpecForType(ctx, tx, r.UserID, boxType)
 }
 
 type Box struct {
@@ -85,9 +86,9 @@ func normalizeRoofStyleForType(boxType BoxType, roofStyle *RoofStyle) interface{
 	return RoofStyleFlat
 }
 
-func (r *Box) getHiveBoxSystemID(tx *sqlx.Tx, hiveID string) (*int, error) {
+func (r *Box) getHiveBoxSystemID(ctx context.Context, tx *sqlx.Tx, hiveID string) (*int, error) {
 	var systemID sql.NullInt64
-	err := tx.Get(&systemID, `
+	err := tx.GetContext(ctx, &systemID, `
 		SELECT box_system_id
 		FROM hives
 		WHERE id=$1 AND user_id=$2
@@ -120,7 +121,7 @@ func (r *Box) Get(id string) (*Box, error) {
 
 func (r *Box) CreateByHiveId(hiveId string, boxCount int, colors []*string, boxType BoxType) error {
 	tx := r.Db.MustBegin()
-	spec, err := r.resolveSpecForHive(tx, hiveId, boxType)
+	spec, err := r.resolveSpecForHive(context.Background(), tx, hiveId, boxType)
 	if err != nil {
 		tx.Rollback()
 		return err
@@ -129,7 +130,7 @@ func (r *Box) CreateByHiveId(hiveId string, boxCount int, colors []*string, boxT
 		tx.Rollback()
 		return errors.New("no box specification found for box type")
 	}
-	hiveBoxSystemID, err := r.getHiveBoxSystemID(tx, hiveId)
+	hiveBoxSystemID, err := r.getHiveBoxSystemID(context.Background(), tx, hiveId)
 	if err != nil {
 		tx.Rollback()
 		return err
@@ -169,7 +170,7 @@ func (r *Box) CreateByHiveId(hiveId string, boxCount int, colors []*string, boxT
 
 func (r *Box) Create(hiveId string, position int, color *string, boxType BoxType, holeCount *int) (*string, error) {
 	tx := r.Db.MustBegin()
-	spec, err := r.resolveSpecForHive(tx, hiveId, boxType)
+	spec, err := r.resolveSpecForHive(context.Background(), tx, hiveId, boxType)
 	if err != nil {
 		tx.Rollback()
 		return nil, err
@@ -178,7 +179,7 @@ func (r *Box) Create(hiveId string, position int, color *string, boxType BoxType
 		tx.Rollback()
 		return nil, errors.New("no box specification found for box type")
 	}
-	hiveBoxSystemID, err := r.getHiveBoxSystemID(tx, hiveId)
+	hiveBoxSystemID, err := r.getHiveBoxSystemID(context.Background(), tx, hiveId)
 	if err != nil {
 		tx.Rollback()
 		return nil, err
@@ -223,54 +224,39 @@ func (r *Box) Create(hiveId string, position int, color *string, boxType BoxType
 
 func (r *Box) CreateSingleBox(hiveId string, position int, color string, boxType BoxType) (string, error) {
 	tx := r.Db.MustBegin()
-	spec, err := r.resolveSpecForHive(tx, hiveId, boxType)
+	id, err := r.insertSingleBox(context.Background(), tx, hiveId, position, color, boxType)
 	if err != nil {
 		tx.Rollback()
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+func (r *Box) insertSingleBox(ctx context.Context, tx *sqlx.Tx, hiveID string, position int, color string, boxType BoxType) (string, error) {
+	spec, err := r.resolveSpecForHive(ctx, tx, hiveID, boxType)
+	if err != nil {
 		return "", err
 	}
 	if spec == nil {
-		tx.Rollback()
 		return "", errors.New("no box specification found for box type")
 	}
-	hiveBoxSystemID, err := r.getHiveBoxSystemID(tx, hiveId)
+	hiveBoxSystemID, err := r.getHiveBoxSystemID(ctx, tx, hiveID)
 	if err != nil {
-		tx.Rollback()
 		return "", err
 	}
-	var hiveBoxSystemValue interface{} = nil
-	if hiveBoxSystemID != nil {
-		hiveBoxSystemValue = *hiveBoxSystemID
-	}
 
-	normalizedRoofStyle := normalizeRoofStyleForType(boxType, nil)
-
-	id, err := namedInsertReturningID(tx,
+	id, err := insertReturningIDContext(ctx, tx,
 		`INSERT INTO boxes (hive_id, position, color, roof_style, user_id, type, box_system_id, box_spec_id)
-			VALUES (:hiveId, :position, :color, :roofStyle, :userID, :boxType, :boxSystemID, :boxSpecID)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 			RETURNING id`,
-		map[string]interface{}{
-			"hiveId":      hiveId,
-			"position":    position,
-			"color":       color,
-			"roofStyle":   normalizedRoofStyle,
-			"userID":      r.UserID,
-			"boxType":     boxType,
-			"boxSystemID": hiveBoxSystemValue,
-			"boxSpecID":   spec.BoxSpecID,
-		},
-	)
-
-	if err != nil {
-		tx.Rollback()
-		return "", err
-	}
-
-	err = tx.Commit()
+		hiveID, position, color, normalizeRoofStyleForType(boxType, nil), r.UserID, boxType, hiveBoxSystemID, spec.BoxSpecID)
 	if err != nil {
 		return "", err
 	}
-
-	return strconv.Itoa(int(id)), nil
+	return strconv.FormatInt(id, 10), nil
 }
 
 func (r *Box) ListByHive(hiveId string) ([]*Box, error) {

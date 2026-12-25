@@ -29,6 +29,7 @@ type HiveTransfer struct {
 	Db *sqlx.DB `db:"-"`
 
 	ID             string             `json:"id" db:"id"`
+	Scope          HiveTransferScope  `json:"scope" db:"scope"`
 	HiveID         string             `json:"hiveId" db:"hive_id"`
 	HiveNumber     *int               `json:"hiveNumber" db:"hive_number"`
 	UserID         string             `db:"from_user_id"`
@@ -41,21 +42,27 @@ type HiveTransfer struct {
 
 // HiveTransferMedia lists what image-splitter has to hand over to the new owner.
 type HiveTransferMedia struct {
-	FromUserID   int   `json:"fromUserId"`
-	ToUserID     int   `json:"toUserId"`
-	HiveID       int   `json:"hiveId"`
-	FrameSideIDs []int `json:"frameSideIds"`
-	BoxIDs       []int `json:"boxIds"`
+	FromUserID int `json:"fromUserId"`
+	ToUserID   int `json:"toUserId"`
+	// Hive of the new owner. It is a new one when only the colony is transferred.
+	HiveID        int   `json:"hiveId"`
+	FrameSideIDs  []int `json:"frameSideIds"`
+	BoxIDs        []int `json:"boxIds"`
+	InspectionIDs []int `json:"inspectionIds"`
+	// Only for a colony: the sender keeps the photos, the new owner gets copies.
+	// No omitempty: image-splitter rejects a colony without this list, even if it is empty.
+	InspectionCopies []InspectionCopy `json:"inspectionCopies"`
 }
 
 // PendingHiveTransferMedia is an accepted transfer whose photos are not handed over yet.
 type PendingHiveTransferMedia struct {
 	TransferID string
+	Scope      HiveTransferScope
 	Media      HiveTransferMedia
 }
 
 // Overdue rows stay PENDING in the table until the next transfer of the same hive
-const hiveTransferColumns = `id, hive_id, hive_number, from_user_id, recipient_email,
+const hiveTransferColumns = `id, scope, hive_id, hive_number, from_user_id, recipient_email,
 	CASE WHEN status = 'PENDING' AND expires_at <= NOW() THEN 'EXPIRED' ELSE status END AS status,
 	expires_at, created_at, accepted_at`
 
@@ -91,7 +98,7 @@ func (r *HiveTransfer) get(ctx context.Context, id int64) (*HiveTransfer, error)
 }
 
 // Create stores a pending transfer and returns it with the secret token for the invitation link.
-func (r *HiveTransfer) Create(ctx context.Context, hiveID string, recipientEmail string) (*HiveTransfer, string, error) {
+func (r *HiveTransfer) Create(ctx context.Context, hiveID string, recipientEmail string, scope HiveTransferScope) (*HiveTransfer, string, error) {
 	email, err := normalizeRecipientEmail(recipientEmail)
 	if err != nil {
 		return nil, "", err
@@ -121,6 +128,17 @@ func (r *HiveTransfer) Create(ctx context.Context, hiveID string, recipientEmail
 		return nil, "", err
 	}
 
+	if scope == HiveTransferScopeColony {
+		var hasColony bool
+		if err := tx.GetContext(ctx, &hasColony,
+			`SELECT EXISTS (SELECT 1 FROM families WHERE hive_id=$1 AND user_id=$2 AND active)`, hiveID, r.UserID); err != nil {
+			return nil, "", err
+		}
+		if !hasColony {
+			return nil, "", publicerror.New("hive has no queen, only the whole hive can be transferred")
+		}
+	}
+
 	var sent struct {
 		BySender    int `db:"by_sender"`
 		ToRecipient int `db:"to_recipient"`
@@ -145,10 +163,10 @@ func (r *HiveTransfer) Create(ctx context.Context, hiveID string, recipientEmail
 	}
 
 	id, err := insertReturningIDContext(ctx, tx,
-		`INSERT INTO hive_transfers (token_hash, hive_id, hive_number, from_user_id, recipient_email, expires_at)
-		VALUES ($1, $2, $3, $4, $5, NOW() + make_interval(days => $6::int))
+		`INSERT INTO hive_transfers (token_hash, hive_id, hive_number, from_user_id, recipient_email, expires_at, scope)
+		VALUES ($1, $2, $3, $4, $5, NOW() + make_interval(days => $6::int), $7)
 		RETURNING id`,
-		hashHiveTransferToken(token), hiveID, hiveNumber, r.UserID, email, hiveTransferTTLDays)
+		hashHiveTransferToken(token), hiveID, hiveNumber, r.UserID, email, hiveTransferTTLDays, scope)
 	if isUniqueViolation(err) {
 		return nil, "", publicerror.New("hive already has a pending transfer")
 	}
@@ -185,22 +203,25 @@ func (r *HiveTransfer) closePending(ctx context.Context, query string, args ...i
 // Preview shows what is being transferred. Returns nil if the link does not work anymore.
 func (r *HiveTransfer) Preview(ctx context.Context, token string) (*HiveTransferPreview, error) {
 	row := struct {
-		HiveNumber      *int    `db:"hive_number"`
-		QueenName       *string `db:"queen_name"`
-		BoxCount        int     `db:"box_count"`
-		InspectionCount int     `db:"inspection_count"`
-		ExpiresAt       string  `db:"expires_at"`
-		IsOwn           bool    `db:"is_own"`
+		Scope           HiveTransferScope `db:"scope"`
+		HiveNumber      *int              `db:"hive_number"`
+		QueenName       *string           `db:"queen_name"`
+		BoxCount        int               `db:"box_count"`
+		InspectionCount int               `db:"inspection_count"`
+		ExpiresAt       string            `db:"expires_at"`
+		IsOwn           bool              `db:"is_own"`
 	}{}
 	err := r.Db.GetContext(ctx, &row,
-		`SELECT h.hive_number, t.expires_at, t.from_user_id = $2::int AS is_own,
+		`SELECT t.scope, h.hive_number, t.expires_at, t.from_user_id = $2::int AS is_own,
 			(SELECT f.name FROM families f WHERE f.hive_id = h.id AND f.user_id = h.user_id AND f.active ORDER BY f.id DESC LIMIT 1) AS queen_name,
 			(SELECT COUNT(*) FROM boxes b WHERE b.hive_id = h.id AND b.user_id = h.user_id AND b.active) AS box_count,
 			(SELECT COUNT(*) FROM inspections i WHERE i.hive_id = h.id AND i.user_id = h.user_id) AS inspection_count
 		FROM hive_transfers t
 		INNER JOIN hives h ON h.id = t.hive_id AND h.user_id = t.from_user_id
 		WHERE t.token_hash = $1 AND t.status = 'PENDING' AND t.expires_at > NOW()
-		  AND h.active AND h.collapse_date IS NULL AND h.merged_into_hive_id IS NULL`,
+		  AND h.active AND h.collapse_date IS NULL AND h.merged_into_hive_id IS NULL
+		  AND (t.scope = 'HIVE' OR EXISTS (
+			SELECT 1 FROM families f WHERE f.hive_id = h.id AND f.user_id = h.user_id AND f.active))`,
 		hashHiveTransferToken(token), r.UserID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -209,6 +230,7 @@ func (r *HiveTransfer) Preview(ctx context.Context, token string) (*HiveTransfer
 		return nil, err
 	}
 	return &HiveTransferPreview{
+		Scope:           row.Scope,
 		HiveNumber:      row.HiveNumber,
 		QueenName:       row.QueenName,
 		BoxCount:        row.BoxCount,
@@ -218,7 +240,7 @@ func (r *HiveTransfer) Preview(ctx context.Context, token string) (*HiveTransfer
 	}, nil
 }
 
-// Accept makes r.UserID the owner of the hive and of its history. All or nothing.
+// Accept makes r.UserID the owner of the hive or of its colony, together with the history. All or nothing.
 func (r *HiveTransfer) Accept(ctx context.Context, token string, apiaryID string) (*HiveTransfer, *PendingHiveTransferMedia, error) {
 	tx, err := r.Db.BeginTxx(ctx, nil)
 	if err != nil {
@@ -261,14 +283,13 @@ func (r *HiveTransfer) Accept(ctx context.Context, token string, apiaryID string
 		return nil, nil, err
 	}
 
-	media, err := collectHiveTransferMedia(ctx, tx, transfer.HiveID, transfer.UserID, r.UserID)
+	var media *HiveTransferMedia
+	if transfer.Scope == HiveTransferScopeColony {
+		media, err = moveColony(ctx, tx, transfer, r.UserID, apiaryID)
+	} else {
+		media, err = moveHive(ctx, tx, transfer, r.UserID, apiaryID)
+	}
 	if err != nil {
-		return nil, nil, err
-	}
-	if err := cloneCustomBoxSystems(ctx, tx, transfer.HiveID, transfer.UserID, r.UserID); err != nil {
-		return nil, nil, err
-	}
-	if err := moveHiveRows(ctx, tx, transfer.HiveID, transfer.UserID, r.UserID, apiaryID); err != nil {
 		return nil, nil, err
 	}
 
@@ -286,17 +307,32 @@ func (r *HiveTransfer) Accept(ctx context.Context, token string, apiaryID string
 	}
 
 	transfer.Status = HiveTransferStatusAccepted
-	return &transfer, &PendingHiveTransferMedia{TransferID: transfer.ID, Media: *media}, nil
+	return &transfer, &PendingHiveTransferMedia{TransferID: transfer.ID, Scope: transfer.Scope, Media: *media}, nil
+}
+
+func moveHive(ctx context.Context, tx *sqlx.Tx, transfer HiveTransfer, toUserID string, apiaryID string) (*HiveTransferMedia, error) {
+	media, err := collectHiveTransferMedia(ctx, tx, transfer.HiveID, transfer.UserID, toUserID)
+	if err != nil {
+		return nil, err
+	}
+	if err := cloneCustomBoxSystems(ctx, tx, transfer.HiveID, transfer.UserID, toUserID); err != nil {
+		return nil, err
+	}
+	return media, moveHiveRows(ctx, tx, transfer.HiveID, transfer.UserID, toUserID, apiaryID)
 }
 
 func collectHiveTransferMedia(ctx context.Context, tx *sqlx.Tx, hiveID string, fromUserID string, toUserID string) (*HiveTransferMedia, error) {
-	media := &HiveTransferMedia{FrameSideIDs: []int{}, BoxIDs: []int{}}
+	media := &HiveTransferMedia{FrameSideIDs: []int{}, BoxIDs: []int{}, InspectionIDs: []int{}}
 	if err := tx.QueryRowxContext(ctx, `SELECT $1::int, $2::int, $3::int`, fromUserID, toUserID, hiveID).
 		Scan(&media.FromUserID, &media.ToUserID, &media.HiveID); err != nil {
 		return nil, err
 	}
 	if err := tx.SelectContext(ctx, &media.BoxIDs,
 		`SELECT id FROM boxes WHERE hive_id=$1 AND user_id=$2 ORDER BY id`, hiveID, fromUserID); err != nil {
+		return nil, err
+	}
+	if err := tx.SelectContext(ctx, &media.InspectionIDs,
+		`SELECT id FROM inspections WHERE hive_id=$1 AND user_id=$2 ORDER BY id`, hiveID, fromUserID); err != nil {
 		return nil, err
 	}
 	err := tx.SelectContext(ctx, &media.FrameSideIDs,
@@ -381,12 +417,13 @@ func moveHiveRows(ctx context.Context, tx *sqlx.Tx, hiveID string, fromUserID st
 // ListPendingMedia returns accepted transfers whose photos still belong to the previous owner.
 func (r *HiveTransfer) ListPendingMedia(ctx context.Context) ([]*PendingHiveTransferMedia, error) {
 	rows := []struct {
-		ID      string `db:"id"`
-		Payload string `db:"media_payload"`
+		ID      string            `db:"id"`
+		Scope   HiveTransferScope `db:"scope"`
+		Payload string            `db:"media_payload"`
 	}{}
 	// updated_at is bumped on every failure, so a broken row cannot block the others
 	if err := r.Db.SelectContext(ctx, &rows,
-		`SELECT id, media_payload FROM hive_transfers
+		`SELECT id, scope, media_payload FROM hive_transfers
 		WHERE status='ACCEPTED' AND media_synced_at IS NULL AND media_payload IS NOT NULL
 		ORDER BY updated_at LIMIT 20`); err != nil {
 		return nil, err
@@ -394,7 +431,7 @@ func (r *HiveTransfer) ListPendingMedia(ctx context.Context) ([]*PendingHiveTran
 
 	pending := make([]*PendingHiveTransferMedia, 0, len(rows))
 	for _, row := range rows {
-		item := &PendingHiveTransferMedia{TransferID: row.ID}
+		item := &PendingHiveTransferMedia{TransferID: row.ID, Scope: row.Scope}
 		if err := json.Unmarshal([]byte(row.Payload), &item.Media); err != nil {
 			return nil, err
 		}

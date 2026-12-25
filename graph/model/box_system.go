@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"database/sql"
 	"strconv"
 	"strings"
@@ -71,15 +72,19 @@ func (r *BoxSystem) ResolveForCreate(requestedID *string) (int, error) {
 		}
 	}
 
+	return defaultBoxSystemID(context.Background(), r.Db, r.UserID)
+}
+
+func defaultBoxSystemID(ctx context.Context, db sqlx.QueryerContext, userID string) (int, error) {
 	var id int
-	err := r.Db.Get(&id, `
+	err := sqlx.GetContext(ctx, db, &id, `
 		SELECT id
 		FROM box_systems
 		WHERE active = TRUE
 		  AND (user_id = $1 OR user_id IS NULL)
 		ORDER BY (user_id IS NULL) ASC, is_default DESC, id ASC
 		LIMIT 1
-	`, r.UserID)
+	`, userID)
 	return id, err
 }
 

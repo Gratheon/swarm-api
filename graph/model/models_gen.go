@@ -181,11 +181,12 @@ type HiveLogUpdateInput struct {
 
 // Offered hive, as seen by the holder of the invitation link
 type HiveTransferPreview struct {
-	HiveNumber      *int    `json:"hiveNumber,omitempty"`
-	QueenName       *string `json:"queenName,omitempty"`
-	BoxCount        int     `json:"boxCount"`
-	InspectionCount int     `json:"inspectionCount"`
-	ExpiresAt       string  `json:"expiresAt"`
+	Scope           HiveTransferScope `json:"scope"`
+	HiveNumber      *int              `json:"hiveNumber,omitempty"`
+	QueenName       *string           `json:"queenName,omitempty"`
+	BoxCount        int               `json:"boxCount"`
+	InspectionCount int               `json:"inspectionCount"`
+	ExpiresAt       string            `json:"expiresAt"`
 	// true if the link was opened by the person who sent it
 	IsOwn bool `json:"isOwn"`
 }
@@ -490,6 +491,63 @@ func (e *HiveSortBy) UnmarshalJSON(b []byte) error {
 }
 
 func (e HiveSortBy) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type HiveTransferScope string
+
+const (
+	// Hive with everything in it
+	HiveTransferScopeHive HiveTransferScope = "HIVE"
+	// Queens with their treatments and moves, copies of inspections and of the hive log. The emptied hive stays with the sender
+	HiveTransferScopeColony HiveTransferScope = "COLONY"
+)
+
+var AllHiveTransferScope = []HiveTransferScope{
+	HiveTransferScopeHive,
+	HiveTransferScopeColony,
+}
+
+func (e HiveTransferScope) IsValid() bool {
+	switch e {
+	case HiveTransferScopeHive, HiveTransferScopeColony:
+		return true
+	}
+	return false
+}
+
+func (e HiveTransferScope) String() string {
+	return string(e)
+}
+
+func (e *HiveTransferScope) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = HiveTransferScope(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid HiveTransferScope", str)
+	}
+	return nil
+}
+
+func (e HiveTransferScope) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *HiveTransferScope) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e HiveTransferScope) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

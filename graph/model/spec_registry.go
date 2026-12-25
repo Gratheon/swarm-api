@@ -16,10 +16,10 @@ type boxSpecLookupRow struct {
 	BoxSpecID   int `db:"box_spec_id"`
 }
 
-func getDefaultBoxSpecForType(db sqlx.QueryerContext, userID string, boxType BoxType) (*boxSpecLookupRow, error) {
+func getDefaultBoxSpecForType(ctx context.Context, db sqlx.QueryerContext, userID string, boxType BoxType) (*boxSpecLookupRow, error) {
 	row := boxSpecLookupRow{}
 	err := sqlx.GetContext(
-		context.Background(),
+		ctx,
 		db,
 		&row,
 		`SELECT
@@ -45,10 +45,10 @@ func getDefaultBoxSpecForType(db sqlx.QueryerContext, userID string, boxType Box
 	return &row, nil
 }
 
-func getBoxSpecForTypeInSystem(db sqlx.QueryerContext, userID string, systemID int, boxType BoxType) (*boxSpecLookupRow, error) {
+func getBoxSpecForTypeInSystem(ctx context.Context, db sqlx.QueryerContext, userID string, systemID int, boxType BoxType) (*boxSpecLookupRow, error) {
 	row := boxSpecLookupRow{}
 	err := sqlx.GetContext(
-		context.Background(),
+		ctx,
 		db,
 		&row,
 		`SELECT
@@ -105,7 +105,7 @@ func resolveFrameSpecForTargetBoxContext(ctx context.Context, db sqlx.QueryerCon
 	return frameSpecID, err
 }
 
-func resolveEffectiveBoxProfileSystemID(db sqlx.QueryerContext, userID string, systemID int) (int, error) {
+func resolveEffectiveBoxProfileSystemID(ctx context.Context, db sqlx.QueryerContext, userID string, systemID int) (int, error) {
 	current := systemID
 	visited := map[int]bool{}
 
@@ -117,7 +117,7 @@ func resolveEffectiveBoxProfileSystemID(db sqlx.QueryerContext, userID string, s
 
 		var next sql.NullInt64
 		err := sqlx.GetContext(
-			context.Background(),
+			ctx,
 			db,
 			&next,
 			`SELECT box_profile_source_system_id
