@@ -5,6 +5,7 @@ package graph
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"testing"
 
@@ -205,4 +206,42 @@ func TestSplitHiveMutation(t *testing.T) {
 			assert.Equal(t, 0, newHiveQueenCount, "New hive should have no queens")
 		})
 	})
+}
+
+func TestSplitHiveMovesFramePhotos(t *testing.T) {
+	t.Parallel()
+
+	for name, failure := range map[string]error{
+		"tells image-splitter where the frames are":   nil,
+		"splits the hive when image-splitter is down": errors.New("connection refused"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// ARRANGE
+			fx := newSchemaResolverFixture(t, true)
+			db := fx.resolver.Db
+			services := &fakeServices{fail: map[string]error{"move-frame-photos": failure}, payloads: map[string]interface{}{}}
+			fx.resolver.Services = services
+			left, right := createTestFrameSide(t, db, fx.userID), createTestFrameSide(t, db, fx.userID)
+			frameID := createTestFrameWithSides(t, db, fx.userID, fx.boxID, 1, left, right)
+			createTestFrameWithSides(t, db, fx.userID, fx.boxID, 2, createTestFrameSide(t, db, fx.userID), createTestFrameSide(t, db, fx.userID))
+
+			// ACT
+			newHive, err := fx.mutation.SplitHive(fx.ctx, strconv.Itoa(fx.hiveID), nil, "no_queen", []string{strconv.Itoa(frameID)})
+
+			// ASSERT
+			require.NoError(t, err)
+			if failure != nil {
+				return
+			}
+			userID, err := strconv.Atoi(fx.userID)
+			require.NoError(t, err)
+			hiveID, err := strconv.Atoi(newHive.ID)
+			require.NoError(t, err)
+			assert.Equal(t, map[string]interface{}{
+				"userId": userID, "hiveId": hiveID, "frameSideIds": []int{left, right},
+			}, services.payload("move-frame-photos"))
+		})
+	}
 }

@@ -39,6 +39,8 @@ type ApiaryObstacleInput struct {
 	Rotation *float64 `json:"rotation,omitempty"`
 	// Optional descriptive label
 	Label *string `json:"label,omitempty"`
+	// Height above the ground. An update without it keeps the saved value
+	ObjectHeight *float64 `json:"objectHeight,omitempty"`
 }
 
 // Input for creating or updating a box in a hive

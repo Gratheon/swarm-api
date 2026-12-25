@@ -218,6 +218,7 @@ type Mutation {
 
   "Set warehouse module count for the authenticated user"
   setWarehouseModuleCount(moduleType: WarehouseModuleType!, count: Int!): WarehouseModule!
+    @deprecated(reason: "Writes a count without a box system, which the warehouse does not show. Use adjustWarehouseBoxInventory or setWarehouseInventoryCount")
 
   "Set dynamic warehouse inventory count by item key"
   setWarehouseInventoryCount(itemKey: String!, count: Int!): WarehouseInventoryItem!
@@ -249,6 +250,12 @@ type Mutation {
     frameWidthMm: Int
     frameHeightMm: Int
   ): Boolean!
+
+  """
+  Adjust section or hive part inventory in the box system that the box belongs to.
+  Works for boxes that are already removed from the hive. Returns null for parts that are not kept in the warehouse
+  """
+  adjustWarehouseBoxInventory(boxId: ID!, delta: Int!): WarehouseInventoryItem
 
   "Adjust frame inventory using target box compatibility and frame type"
   adjustWarehouseFrameInventory(boxId: ID!, frameType: FrameType!, delta: Int!): WarehouseInventoryItem
@@ -966,6 +973,8 @@ type ApiaryObstacle {
   rotation: Float!
   "Optional text label (e.g., 'Oak Tree', 'Shed')"
   label: String
+  "Height above the ground, sets the shadow length. Null when it was never set"
+  objectHeight: Float
 }
 
 "Shape types for apiary obstacles"
@@ -994,6 +1003,8 @@ input ApiaryObstacleInput {
   rotation: Float
   "Optional descriptive label"
   label: String
+  "Height above the ground. An update without it keeps the saved value"
+  objectHeight: Float
 }
 
 enum HiveTransferScope {

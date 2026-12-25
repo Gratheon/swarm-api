@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"database/sql"
 
 	"github.com/Gratheon/swarm-api/publicerror"
@@ -334,4 +335,20 @@ func (r *Frame) MoveFramesToBox(frameIDs []string, targetBoxID string) error {
 	}
 
 	return tx.Commit()
+}
+
+// ListSideIDs returns ids of both sides of the given frames.
+func (r *Frame) ListSideIDs(ctx context.Context, frameIDs []string) ([]int, error) {
+	sideIDs := []int{}
+	query, args, err := sqlx.In(
+		`SELECT side.id
+		FROM frames f
+		CROSS JOIN LATERAL (VALUES (f.left_id), (f.right_id)) AS side(id)
+		WHERE f.user_id = ? AND f.id IN (?) AND side.id IS NOT NULL
+		ORDER BY side.id`, r.UserID, frameIDs)
+	if err != nil {
+		return nil, err
+	}
+	err = r.Db.SelectContext(ctx, &sideIDs, r.Db.Rebind(query), args...)
+	return sideIDs, err
 }

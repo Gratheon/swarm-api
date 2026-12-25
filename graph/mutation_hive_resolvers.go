@@ -320,6 +320,8 @@ func (r *mutationResolver) SplitHive(ctx context.Context, sourceHiveID string, q
 		return nil, err
 	}
 
+	r.moveFramePhotos(ctx, uid, newHive.ID, frameIds)
+
 	redisPubSub.PublishEvent(uid, "hive", newHive.ID, "split", newHive)
 
 	return newHive, nil

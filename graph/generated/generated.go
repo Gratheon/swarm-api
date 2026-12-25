@@ -54,16 +54,17 @@ type ComplexityRoot struct {
 	}
 
 	ApiaryObstacle struct {
-		ApiaryID func(childComplexity int) int
-		Height   func(childComplexity int) int
-		ID       func(childComplexity int) int
-		Label    func(childComplexity int) int
-		Radius   func(childComplexity int) int
-		Rotation func(childComplexity int) int
-		Type     func(childComplexity int) int
-		Width    func(childComplexity int) int
-		X        func(childComplexity int) int
-		Y        func(childComplexity int) int
+		ApiaryID     func(childComplexity int) int
+		Height       func(childComplexity int) int
+		ID           func(childComplexity int) int
+		Label        func(childComplexity int) int
+		ObjectHeight func(childComplexity int) int
+		Radius       func(childComplexity int) int
+		Rotation     func(childComplexity int) int
+		Type         func(childComplexity int) int
+		Width        func(childComplexity int) int
+		X            func(childComplexity int) int
+		Y            func(childComplexity int) int
 	}
 
 	Box struct {
@@ -311,6 +312,7 @@ type ComplexityRoot struct {
 		AddInspection                        func(childComplexity int, inspection model.InspectionInput) int
 		AddQueenToHive                       func(childComplexity int, hiveID string, queen model.FamilyInput) int
 		AddWarehouseQueen                    func(childComplexity int, queen model.FamilyInput) int
+		AdjustWarehouseBoxInventory          func(childComplexity int, boxID string, delta int) int
 		AdjustWarehouseFrameInventory        func(childComplexity int, boxID string, frameType model.FrameType, delta int) int
 		AdjustWarehouseFrameInventoryByFrame func(childComplexity int, frameID string, delta int) int
 		AssignQueenFromWarehouse             func(childComplexity int, hiveID string, familyID string) int
@@ -534,6 +536,7 @@ type MutationResolver interface {
 	SetBoxSystemBoxProfileSource(ctx context.Context, systemID string, boxSourceSystemID *string) (bool, error)
 	SetBoxSystemFrameSource(ctx context.Context, systemID string, boxType model.BoxType, frameSourceSystemID string) (bool, error)
 	SetBoxSpecDimensions(ctx context.Context, systemID string, boxType model.BoxType, internalWidthMm *int, internalLengthMm *int, internalHeightMm *int, externalWidthMm *int, externalLengthMm *int, frameWidthMm *int, frameHeightMm *int) (bool, error)
+	AdjustWarehouseBoxInventory(ctx context.Context, boxID string, delta int) (*model.WarehouseInventoryItem, error)
 	AdjustWarehouseFrameInventory(ctx context.Context, boxID string, frameType model.FrameType, delta int) (*model.WarehouseInventoryItem, error)
 	AdjustWarehouseFrameInventoryByFrame(ctx context.Context, frameID string, delta int) (*model.WarehouseInventoryItem, error)
 	SetWarehouseAutoUpdateFromHives(ctx context.Context, enabled bool) (*model.WarehouseSettings, error)
@@ -664,6 +667,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ApiaryObstacle.Label(childComplexity), true
+	case "ApiaryObstacle.objectHeight":
+		if e.ComplexityRoot.ApiaryObstacle.ObjectHeight == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ApiaryObstacle.ObjectHeight(childComplexity), true
 	case "ApiaryObstacle.radius":
 		if e.ComplexityRoot.ApiaryObstacle.Radius == nil {
 			break
@@ -1827,6 +1836,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AddWarehouseQueen(childComplexity, args["queen"].(model.FamilyInput)), true
+	case "Mutation.adjustWarehouseBoxInventory":
+		if e.ComplexityRoot.Mutation.AdjustWarehouseBoxInventory == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_adjustWarehouseBoxInventory_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AdjustWarehouseBoxInventory(childComplexity, args["boxId"].(string), args["delta"].(int)), true
 	case "Mutation.adjustWarehouseFrameInventory":
 		if e.ComplexityRoot.Mutation.AdjustWarehouseFrameInventory == nil {
 			break
@@ -3121,6 +3141,7 @@ type Mutation {
 
   "Set warehouse module count for the authenticated user"
   setWarehouseModuleCount(moduleType: WarehouseModuleType!, count: Int!): WarehouseModule!
+    @deprecated(reason: "Writes a count without a box system, which the warehouse does not show. Use adjustWarehouseBoxInventory or setWarehouseInventoryCount")
 
   "Set dynamic warehouse inventory count by item key"
   setWarehouseInventoryCount(itemKey: String!, count: Int!): WarehouseInventoryItem!
@@ -3152,6 +3173,12 @@ type Mutation {
     frameWidthMm: Int
     frameHeightMm: Int
   ): Boolean!
+
+  """
+  Adjust section or hive part inventory in the box system that the box belongs to.
+  Works for boxes that are already removed from the hive. Returns null for parts that are not kept in the warehouse
+  """
+  adjustWarehouseBoxInventory(boxId: ID!, delta: Int!): WarehouseInventoryItem
 
   "Adjust frame inventory using target box compatibility and frame type"
   adjustWarehouseFrameInventory(boxId: ID!, frameType: FrameType!, delta: Int!): WarehouseInventoryItem
@@ -3869,6 +3896,8 @@ type ApiaryObstacle {
   rotation: Float!
   "Optional text label (e.g., 'Oak Tree', 'Shed')"
   label: String
+  "Height above the ground, sets the shadow length. Null when it was never set"
+  objectHeight: Float
 }
 
 "Shape types for apiary obstacles"
@@ -3897,6 +3926,8 @@ input ApiaryObstacleInput {
   rotation: Float
   "Optional descriptive label"
   label: String
+  "Height above the ground. An update without it keeps the saved value"
+  objectHeight: Float
 }
 
 enum HiveTransferScope {
@@ -4188,6 +4219,22 @@ func (ec *executionContext) field_Mutation_addWarehouseQueen_args(ctx context.Co
 		return nil, err
 	}
 	args["queen"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_adjustWarehouseBoxInventory_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "boxId", ec.unmarshalNID2string)
+	if err != nil {
+		return nil, err
+	}
+	args["boxId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "delta", ec.unmarshalNInt2int)
+	if err != nil {
+		return nil, err
+	}
+	args["delta"] = arg1
 	return args, nil
 }
 
@@ -5736,6 +5783,35 @@ func (ec *executionContext) fieldContext_ApiaryObstacle_label(_ context.Context,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ApiaryObstacle_objectHeight(ctx context.Context, field graphql.CollectedField, obj *model.ApiaryObstacle) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ApiaryObstacle_objectHeight,
+		func(ctx context.Context) (any, error) {
+			return obj.ObjectHeight, nil
+		},
+		nil,
+		ec.marshalOFloat2ᚖfloat64,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ApiaryObstacle_objectHeight(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ApiaryObstacle",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
 		},
 	}
 	return fc, nil
@@ -12728,6 +12804,8 @@ func (ec *executionContext) fieldContext_Mutation_addApiaryObstacle(ctx context.
 				return ec.fieldContext_ApiaryObstacle_rotation(ctx, field)
 			case "label":
 				return ec.fieldContext_ApiaryObstacle_label(ctx, field)
+			case "objectHeight":
+				return ec.fieldContext_ApiaryObstacle_objectHeight(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ApiaryObstacle", field.Name)
 		},
@@ -12791,6 +12869,8 @@ func (ec *executionContext) fieldContext_Mutation_updateApiaryObstacle(ctx conte
 				return ec.fieldContext_ApiaryObstacle_rotation(ctx, field)
 			case "label":
 				return ec.fieldContext_ApiaryObstacle_label(ctx, field)
+			case "objectHeight":
+				return ec.fieldContext_ApiaryObstacle_objectHeight(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ApiaryObstacle", field.Name)
 		},
@@ -13375,6 +13455,65 @@ func (ec *executionContext) fieldContext_Mutation_setBoxSpecDimensions(ctx conte
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_setBoxSpecDimensions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_adjustWarehouseBoxInventory(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Mutation_adjustWarehouseBoxInventory,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AdjustWarehouseBoxInventory(ctx, fc.Args["boxId"].(string), fc.Args["delta"].(int))
+		},
+		nil,
+		ec.marshalOWarehouseInventoryItem2ᚖgithubᚗcomᚋGratheonᚋswarmᚑapiᚋgraphᚋmodelᚐWarehouseInventoryItem,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Mutation_adjustWarehouseBoxInventory(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "key":
+				return ec.fieldContext_WarehouseInventoryItem_key(ctx, field)
+			case "kind":
+				return ec.fieldContext_WarehouseInventoryItem_kind(ctx, field)
+			case "groupKey":
+				return ec.fieldContext_WarehouseInventoryItem_groupKey(ctx, field)
+			case "title":
+				return ec.fieldContext_WarehouseInventoryItem_title(ctx, field)
+			case "description":
+				return ec.fieldContext_WarehouseInventoryItem_description(ctx, field)
+			case "count":
+				return ec.fieldContext_WarehouseInventoryItem_count(ctx, field)
+			case "moduleType":
+				return ec.fieldContext_WarehouseInventoryItem_moduleType(ctx, field)
+			case "frameSpec":
+				return ec.fieldContext_WarehouseInventoryItem_frameSpec(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type WarehouseInventoryItem", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_adjustWarehouseBoxInventory_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -14783,6 +14922,8 @@ func (ec *executionContext) fieldContext_Query_apiaryObstacles(ctx context.Conte
 				return ec.fieldContext_ApiaryObstacle_rotation(ctx, field)
 			case "label":
 				return ec.fieldContext_ApiaryObstacle_label(ctx, field)
+			case "objectHeight":
+				return ec.fieldContext_ApiaryObstacle_objectHeight(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ApiaryObstacle", field.Name)
 		},
@@ -18172,7 +18313,7 @@ func (ec *executionContext) unmarshalInputApiaryObstacleInput(ctx context.Contex
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"type", "x", "y", "width", "height", "radius", "rotation", "label"}
+	fieldsInOrder := [...]string{"type", "x", "y", "width", "height", "radius", "rotation", "label", "objectHeight"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -18235,6 +18376,13 @@ func (ec *executionContext) unmarshalInputApiaryObstacleInput(ctx context.Contex
 				return it, err
 			}
 			it.Label = data
+		case "objectHeight":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("objectHeight"))
+			data, err := ec.unmarshalOFloat2ᚖfloat64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ObjectHeight = data
 		}
 	}
 	return it, nil
@@ -19319,6 +19467,8 @@ func (ec *executionContext) _ApiaryObstacle(ctx context.Context, sel ast.Selecti
 			}
 		case "label":
 			out.Values[i] = ec._ApiaryObstacle_label(ctx, field, obj)
+		case "objectHeight":
+			out.Values[i] = ec._ApiaryObstacle_objectHeight(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -21579,6 +21729,10 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "adjustWarehouseBoxInventory":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_adjustWarehouseBoxInventory(ctx, field)
+			})
 		case "adjustWarehouseFrameInventory":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_adjustWarehouseFrameInventory(ctx, field)

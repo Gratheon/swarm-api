@@ -31,6 +31,15 @@ func (r *mutationResolver) SetWarehouseInventoryCount(ctx context.Context, itemK
 	}).UpsertByKey(itemKey, count)
 }
 
+// AdjustWarehouseBoxInventory is the resolver for the adjustWarehouseBoxInventory field.
+func (r *mutationResolver) AdjustWarehouseBoxInventory(ctx context.Context, boxID string, delta int) (*model.WarehouseInventoryItem, error) {
+	uid := ctx.Value("userID").(string)
+	return (&model.WarehouseInventory{
+		Db:     r.Resolver.Db,
+		UserID: uid,
+	}).AdjustByBox(ctx, boxID, delta)
+}
+
 // AdjustWarehouseFrameInventory is the resolver for the adjustWarehouseFrameInventory field.
 func (r *mutationResolver) AdjustWarehouseFrameInventory(ctx context.Context, boxID string, frameType model.FrameType, delta int) (*model.WarehouseInventoryItem, error) {
 	uid := ctx.Value("userID").(string)

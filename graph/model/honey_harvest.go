@@ -37,9 +37,8 @@ type HoneyHarvest struct {
 }
 
 type harvestBoxRow struct {
-	ID       int     `db:"id"`
-	Type     BoxType `db:"type"`
-	SystemID int     `db:"system_id"`
+	ID   int     `db:"id"`
+	Type BoxType `db:"type"`
 }
 
 type harvestFrameRow struct {
@@ -229,11 +228,8 @@ func (r *HoneyHarvest) lockBoxes(ctx context.Context, tx *sqlx.Tx, input Harvest
 		return nil, publicerror.New("only sections of vertical hives can be harvested as a whole")
 	}
 	err = selectIn(ctx, tx, &boxes,
-		`SELECT b.id, b.type, COALESCE(b.box_system_id, h.box_system_id, bs.system_id,
-			(SELECT id FROM box_systems WHERE is_default=TRUE AND user_id IS NULL ORDER BY id LIMIT 1)) AS system_id
+		`SELECT b.id, b.type
 		FROM boxes b
-		INNER JOIN hives h ON h.id = b.hive_id
-		LEFT JOIN box_specs bs ON bs.id = b.box_spec_id
 		WHERE b.hive_id=? AND b.user_id=? AND b.active=TRUE AND b.id IN (?)
 		ORDER BY b.id
 		FOR UPDATE OF b`,
@@ -301,11 +297,7 @@ func (r *HoneyHarvest) lockFrames(ctx context.Context, tx *sqlx.Tx, input Harves
 
 func (r *HoneyHarvest) moveToWarehouse(ctx context.Context, tx *sqlx.Tx, boxes []harvestBoxRow, frames []harvestFrameRow) error {
 	for _, box := range boxes {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO warehouse_modules (user_id, module_type, box_system_id, count) VALUES ($1, $2, $3, 1)
-			 ON CONFLICT (user_id, module_type, box_system_id) DO UPDATE SET count = warehouse_modules.count + 1`,
-			r.UserID, box.Type.String(), box.SystemID,
-		); err != nil {
+		if _, err := adjustWarehouseBoxStock(ctx, tx, r.UserID, strconv.Itoa(box.ID), 1); err != nil {
 			return err
 		}
 	}

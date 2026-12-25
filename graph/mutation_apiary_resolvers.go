@@ -79,7 +79,7 @@ func (r *mutationResolver) AddApiaryObstacle(ctx context.Context, apiaryID strin
 	created, err := (&model.ApiaryObstacle{
 		Db:     r.Resolver.Db,
 		UserID: uid,
-	}).Create(apiaryID, string(obstacle.Type), obstacle.X, obstacle.Y, obstacle.Width, obstacle.Height, obstacle.Radius, obstacle.Rotation, obstacle.Label)
+	}).Create(apiaryID, string(obstacle.Type), obstacle.X, obstacle.Y, obstacle.Width, obstacle.Height, obstacle.Radius, obstacle.Rotation, obstacle.Label, obstacle.ObjectHeight)
 
 	if err != nil {
 		logger.ErrorWithContext(ctx, err.Error())
@@ -95,7 +95,7 @@ func (r *mutationResolver) UpdateApiaryObstacle(ctx context.Context, id string, 
 	updated, err := (&model.ApiaryObstacle{
 		Db:     r.Resolver.Db,
 		UserID: uid,
-	}).Update(id, string(obstacle.Type), obstacle.X, obstacle.Y, obstacle.Width, obstacle.Height, obstacle.Radius, obstacle.Rotation, obstacle.Label)
+	}).Update(id, string(obstacle.Type), obstacle.X, obstacle.Y, obstacle.Width, obstacle.Height, obstacle.Radius, obstacle.Rotation, obstacle.Label, obstacle.ObjectHeight)
 
 	if err != nil {
 		logger.ErrorWithContext(ctx, err.Error())

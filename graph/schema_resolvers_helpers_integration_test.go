@@ -96,7 +96,7 @@ func newSchemaResolverFixture(t *testing.T, seed bool) *schemaResolverFixture {
 	_, err = (&model.HivePlacement{Db: db, UserID: userID}).Update(strconv.Itoa(fx.apiaryID), strconv.Itoa(fx.hiveID), 10.5, 20.25, 90)
 	require.NoError(t, err)
 
-	_, err = (&model.ApiaryObstacle{Db: db, UserID: userID}).Create(strconv.Itoa(fx.apiaryID), model.ObstacleTypeCircle.String(), 1.5, 2.5, nil, nil, nil, nil, nil)
+	_, err = (&model.ApiaryObstacle{Db: db, UserID: userID}).Create(strconv.Itoa(fx.apiaryID), model.ObstacleTypeCircle.String(), 1.5, 2.5, nil, nil, nil, nil, nil, nil)
 	require.NoError(t, err)
 
 	_, err = (&model.HiveLog{Db: db, UserID: userID}).Create(model.HiveLogInput{HiveID: strconv.Itoa(fx.hiveID), Action: "TEST", Title: "log"})
