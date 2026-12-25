@@ -37,9 +37,9 @@ func setupTestDB(t *testing.T) *sqlx.DB {
 
 func cleanupTestData(t *testing.T, db *sqlx.DB, userID string) {
 	_, _ = db.ExecContext(context.Background(), "DELETE FROM calendar_events WHERE user_id=$1", userID)
-	db.Exec("DELETE FROM honey_harvests WHERE user_id=$1", userID)
-	db.Exec("DELETE FROM warehouse_modules WHERE user_id=$1", userID)
-	db.Exec("DELETE FROM warehouse_frame_inventory WHERE user_id=$1", userID)
+	_, _ = db.ExecContext(context.Background(), "DELETE FROM honey_harvests WHERE user_id=$1", userID)
+	_, _ = db.ExecContext(context.Background(), "DELETE FROM warehouse_modules WHERE user_id=$1", userID)
+	_, _ = db.ExecContext(context.Background(), "DELETE FROM warehouse_frame_inventory WHERE user_id=$1", userID)
 	db.Exec("DELETE FROM hive_logs WHERE user_id=$1", userID)
 	db.Exec("DELETE FROM inspections WHERE user_id=$1", userID)
 	db.Exec("DELETE FROM treatments WHERE user_id=$1", userID)

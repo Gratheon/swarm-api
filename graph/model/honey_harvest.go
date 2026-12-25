@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -58,44 +59,44 @@ const honeyHarvestSelect = `
 	LEFT JOIN apiaries a ON a.id = h.apiary_id
 	WHERE hh.user_id=$1 AND hh.active=TRUE`
 
-func (r *HoneyHarvest) List(hiveID *string) ([]*HoneyHarvest, error) {
+func (r *HoneyHarvest) List(ctx context.Context, hiveID *string) ([]*HoneyHarvest, error) {
 	query, args := honeyHarvestSelect, []interface{}{r.UserID}
 	if hiveID != nil {
 		query += ` AND hh.hive_id=$2`
 		args = append(args, *hiveID)
 	}
 	rows := []*HoneyHarvest{}
-	err := r.Db.Select(&rows, query+` ORDER BY hh.harvested_on DESC, hh.id DESC`, args...)
+	err := r.Db.SelectContext(ctx, &rows, query+` ORDER BY hh.harvested_on DESC, hh.id DESC`, args...)
 	return rows, err
 }
 
-func (r *HoneyHarvest) get(id string) (*HoneyHarvest, error) {
+func (r *HoneyHarvest) get(ctx context.Context, id string) (*HoneyHarvest, error) {
 	row := &HoneyHarvest{}
-	err := r.Db.Get(row, honeyHarvestSelect+` AND hh.id=$2`, r.UserID, id)
-	if err == sql.ErrNoRows {
+	err := r.Db.GetContext(ctx, row, honeyHarvestSelect+` AND hh.id=$2`, r.UserID, id)
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errHoneyHarvestNotFound
 	}
 	return row, err
 }
 
-func (r *HoneyHarvest) Create(input HarvestHoneyInput) (*HoneyHarvest, error) {
+func (r *HoneyHarvest) Create(ctx context.Context, input HarvestHoneyInput) (*HoneyHarvest, error) {
 	now := time.Now().UTC()
 	date, err := validateHoneyHarvest(input, now)
 	if err != nil {
 		return nil, err
 	}
 
-	tx, err := r.Db.Beginx()
+	tx, err := r.Db.BeginTxx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after commit
 
-	boxes, err := r.lockBoxes(tx, input)
+	boxes, err := r.lockBoxes(ctx, tx, input)
 	if err != nil {
 		return nil, err
 	}
-	frames, err := r.lockFrames(tx, input)
+	frames, err := r.lockFrames(ctx, tx, input)
 	if err != nil {
 		return nil, err
 	}
@@ -111,14 +112,14 @@ func (r *HoneyHarvest) Create(input HarvestHoneyInput) (*HoneyHarvest, error) {
 	}
 
 	// Stock is updated first: resolving a frame spec requires the section to be active
-	if err := r.moveToWarehouse(tx, boxes, frames); err != nil {
+	if err := r.moveToWarehouse(ctx, tx, boxes, frames); err != nil {
 		return nil, err
 	}
-	if err := r.deactivate(tx, boxes, frames); err != nil {
+	if err := r.deactivate(ctx, tx, boxes, frames); err != nil {
 		return nil, err
 	}
 
-	id, err := insertReturningID(tx,
+	id, err := insertReturningIDContext(ctx, tx,
 		`INSERT INTO honey_harvests (user_id, hive_id, harvested_on, frame_count, honey_kg)
 		 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
 		r.UserID, input.HiveID, input.HarvestedOn, frameCount, input.HoneyKg,
@@ -133,7 +134,7 @@ func (r *HoneyHarvest) Create(input HarvestHoneyInput) (*HoneyHarvest, error) {
 		loggedAt = date.Add(12 * time.Hour)
 	}
 	harvestID := strconv.FormatInt(id, 10)
-	if _, err := tx.Exec(
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO hive_logs (user_id, hive_id, action, title, details, source, related_hives, dedupe_key, created_at)
 		 VALUES ($1, $2, $3, $4, $5, 'system', '[]', $6, $7)`,
 		r.UserID, input.HiveID, honeyHarvestLogAction, honeyHarvestLogTitle,
@@ -145,32 +146,32 @@ func (r *HoneyHarvest) Create(input HarvestHoneyInput) (*HoneyHarvest, error) {
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return r.get(harvestID)
+	return r.get(ctx, harvestID)
 }
 
-func (r *HoneyHarvest) SetWeight(id string, honeyKg *float64) (*HoneyHarvest, error) {
+func (r *HoneyHarvest) SetWeight(ctx context.Context, id string, honeyKg *float64) (*HoneyHarvest, error) {
 	if err := validateHoneyKg(honeyKg); err != nil {
 		return nil, err
 	}
 
-	tx, err := r.Db.Beginx()
+	tx, err := r.Db.BeginTxx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after commit
 
 	var frameCount int
-	err = tx.Get(&frameCount,
+	err = tx.GetContext(ctx, &frameCount,
 		`UPDATE honey_harvests SET honey_kg=$1 WHERE id=$2 AND user_id=$3 AND active=TRUE RETURNING frame_count`,
 		honeyKg, id, r.UserID,
 	)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errHoneyHarvestNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(
+	if _, err := tx.ExecContext(ctx,
 		`UPDATE hive_logs SET details=$1 WHERE user_id=$2 AND dedupe_key=$3`,
 		honeyHarvestLogDetails(frameCount, honeyKg), r.UserID, honeyHarvestLogKey(id),
 	); err != nil {
@@ -179,17 +180,17 @@ func (r *HoneyHarvest) SetWeight(id string, honeyKg *float64) (*HoneyHarvest, er
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return r.get(id)
+	return r.get(ctx, id)
 }
 
-func (r *HoneyHarvest) Delete(id string) (bool, error) {
-	tx, err := r.Db.Beginx()
+func (r *HoneyHarvest) Delete(ctx context.Context, id string) (bool, error) {
+	tx, err := r.Db.BeginTxx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after commit
 
-	result, err := tx.Exec(
+	result, err := tx.ExecContext(ctx,
 		`UPDATE honey_harvests SET active=FALSE WHERE id=$1 AND user_id=$2 AND active=TRUE`, id, r.UserID,
 	)
 	if err != nil {
@@ -199,7 +200,7 @@ func (r *HoneyHarvest) Delete(id string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if _, err := tx.Exec(
+	if _, err := tx.ExecContext(ctx,
 		`UPDATE hive_logs SET active=FALSE WHERE user_id=$1 AND dedupe_key=$2`, r.UserID, honeyHarvestLogKey(id),
 	); err != nil {
 		return false, err
@@ -207,12 +208,12 @@ func (r *HoneyHarvest) Delete(id string) (bool, error) {
 	return deleted > 0, tx.Commit()
 }
 
-func (r *HoneyHarvest) lockBoxes(tx *sqlx.Tx, input HarvestHoneyInput) ([]harvestBoxRow, error) {
+func (r *HoneyHarvest) lockBoxes(ctx context.Context, tx *sqlx.Tx, input HarvestHoneyInput) ([]harvestBoxRow, error) {
 	var hiveType string
-	err := tx.Get(&hiveType,
+	err := tx.GetContext(ctx, &hiveType,
 		`SELECT hive_type FROM hives WHERE id=$1 AND user_id=$2 AND active=TRUE FOR UPDATE`, input.HiveID, r.UserID,
 	)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, publicerror.New("hive not found")
 	}
 	if err != nil {
@@ -227,7 +228,7 @@ func (r *HoneyHarvest) lockBoxes(tx *sqlx.Tx, input HarvestHoneyInput) ([]harves
 	if hiveType != HiveTypeVertical.String() {
 		return nil, publicerror.New("only sections of vertical hives can be harvested as a whole")
 	}
-	err = selectIn(tx, &boxes,
+	err = selectIn(ctx, tx, &boxes,
 		`SELECT b.id, b.type, COALESCE(b.box_system_id, h.box_system_id, bs.system_id,
 			(SELECT id FROM box_systems WHERE is_default=TRUE AND user_id IS NULL ORDER BY id LIMIT 1)) AS system_id
 		FROM boxes b
@@ -252,7 +253,7 @@ func (r *HoneyHarvest) lockBoxes(tx *sqlx.Tx, input HarvestHoneyInput) ([]harves
 	return boxes, nil
 }
 
-func (r *HoneyHarvest) lockFrames(tx *sqlx.Tx, input HarvestHoneyInput) ([]harvestFrameRow, error) {
+func (r *HoneyHarvest) lockFrames(ctx context.Context, tx *sqlx.Tx, input HarvestHoneyInput) ([]harvestFrameRow, error) {
 	const selectFrames = `
 		SELECT f.id, f.box_id, f.type, f.frame_spec_id
 		FROM frames f
@@ -261,7 +262,7 @@ func (r *HoneyHarvest) lockFrames(tx *sqlx.Tx, input HarvestHoneyInput) ([]harve
 
 	picked := []harvestFrameRow{}
 	if len(input.FrameIds) > 0 {
-		err := selectIn(tx, &picked, selectFrames+`f.id IN (?) ORDER BY f.id FOR UPDATE OF f`,
+		err := selectIn(ctx, tx, &picked, selectFrames+`f.id IN (?) ORDER BY f.id FOR UPDATE OF f`,
 			input.HiveID, r.UserID, input.FrameIds)
 		if err != nil {
 			return nil, err
@@ -280,7 +281,7 @@ func (r *HoneyHarvest) lockFrames(tx *sqlx.Tx, input HarvestHoneyInput) ([]harve
 	}
 
 	frames := []harvestFrameRow{}
-	err := selectIn(tx, &frames, selectFrames+`f.box_id IN (?) ORDER BY f.id FOR UPDATE OF f`,
+	err := selectIn(ctx, tx, &frames, selectFrames+`f.box_id IN (?) ORDER BY f.id FOR UPDATE OF f`,
 		input.HiveID, r.UserID, input.BoxIds)
 	if err != nil {
 		return nil, err
@@ -298,9 +299,9 @@ func (r *HoneyHarvest) lockFrames(tx *sqlx.Tx, input HarvestHoneyInput) ([]harve
 	return frames, nil
 }
 
-func (r *HoneyHarvest) moveToWarehouse(tx *sqlx.Tx, boxes []harvestBoxRow, frames []harvestFrameRow) error {
+func (r *HoneyHarvest) moveToWarehouse(ctx context.Context, tx *sqlx.Tx, boxes []harvestBoxRow, frames []harvestFrameRow) error {
 	for _, box := range boxes {
-		if _, err := tx.Exec(
+		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO warehouse_modules (user_id, module_type, box_system_id, count) VALUES ($1, $2, $3, 1)
 			 ON CONFLICT (user_id, module_type, box_system_id) DO UPDATE SET count = warehouse_modules.count + 1`,
 			r.UserID, box.Type.String(), box.SystemID,
@@ -314,7 +315,7 @@ func (r *HoneyHarvest) moveToWarehouse(tx *sqlx.Tx, boxes []harvestBoxRow, frame
 		if isHarvestableFrame(frame.Type) {
 			// Bees have already built comb on a foundation that is full of honey
 			var err error
-			specID, err = resolveFrameSpecForTargetBox(tx, r.UserID, strconv.Itoa(frame.BoxID), FrameTypeEmptyComb)
+			specID, err = resolveFrameSpecForTargetBoxContext(ctx, tx, r.UserID, strconv.Itoa(frame.BoxID), FrameTypeEmptyComb)
 			if err != nil && !errors.Is(err, errNoCompatibleFrameSpec) {
 				return err
 			}
@@ -323,7 +324,7 @@ func (r *HoneyHarvest) moveToWarehouse(tx *sqlx.Tx, boxes []harvestBoxRow, frame
 		if specID == 0 {
 			continue
 		}
-		if _, err := tx.Exec(
+		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO warehouse_frame_inventory (user_id, frame_spec_id, count) VALUES ($1, $2, 1)
 			 ON CONFLICT (user_id, frame_spec_id) DO UPDATE SET count = warehouse_frame_inventory.count + 1`,
 			r.UserID, specID,
@@ -334,14 +335,14 @@ func (r *HoneyHarvest) moveToWarehouse(tx *sqlx.Tx, boxes []harvestBoxRow, frame
 	return nil
 }
 
-func (r *HoneyHarvest) deactivate(tx *sqlx.Tx, boxes []harvestBoxRow, frames []harvestFrameRow) error {
+func (r *HoneyHarvest) deactivate(ctx context.Context, tx *sqlx.Tx, boxes []harvestBoxRow, frames []harvestFrameRow) error {
 	for _, frame := range frames {
-		if _, err := tx.Exec(`UPDATE frames SET active=FALSE WHERE id=$1 AND user_id=$2`, frame.ID, r.UserID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE frames SET active=FALSE WHERE id=$1 AND user_id=$2`, frame.ID, r.UserID); err != nil {
 			return err
 		}
 	}
 	for _, box := range boxes {
-		if _, err := tx.Exec(`UPDATE boxes SET active=FALSE WHERE id=$1 AND user_id=$2`, box.ID, r.UserID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE boxes SET active=FALSE WHERE id=$1 AND user_id=$2`, box.ID, r.UserID); err != nil {
 			return err
 		}
 	}
@@ -397,10 +398,10 @@ func countUnique(ids []string) int {
 }
 
 // selectIn runs a query with "?" placeholders, where slice arguments expand to IN lists.
-func selectIn(tx *sqlx.Tx, dest interface{}, query string, args ...interface{}) error {
+func selectIn(ctx context.Context, tx *sqlx.Tx, dest interface{}, query string, args ...interface{}) error {
 	query, args, err := sqlx.In(query, args...)
 	if err != nil {
 		return err
 	}
-	return tx.Select(dest, sqlx.Rebind(sqlx.DOLLAR, query), args...)
+	return tx.SelectContext(ctx, dest, sqlx.Rebind(sqlx.DOLLAR, query), args...)
 }

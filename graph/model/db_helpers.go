@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -13,6 +14,12 @@ import (
 func insertReturningID(db sqlx.Queryer, query string, args ...interface{}) (int64, error) {
 	var id int64
 	err := db.QueryRowx(query, args...).Scan(&id)
+	return id, err
+}
+
+func insertReturningIDContext(ctx context.Context, db sqlx.QueryerContext, query string, args ...interface{}) (int64, error) {
+	var id int64
+	err := db.QueryRowxContext(ctx, query, args...).Scan(&id)
 	return id, err
 }
 

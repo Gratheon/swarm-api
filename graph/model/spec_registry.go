@@ -76,9 +76,13 @@ func getBoxSpecForTypeInSystem(db sqlx.QueryerContext, userID string, systemID i
 }
 
 func resolveFrameSpecForTargetBox(db sqlx.QueryerContext, userID string, boxID string, frameType FrameType) (int, error) {
+	return resolveFrameSpecForTargetBoxContext(context.Background(), db, userID, boxID, frameType)
+}
+
+func resolveFrameSpecForTargetBoxContext(ctx context.Context, db sqlx.QueryerContext, userID string, boxID string, frameType FrameType) (int, error) {
 	var frameSpecID int
 	err := sqlx.GetContext(
-		context.Background(),
+		ctx,
 		db,
 		&frameSpecID,
 		`SELECT fs.id
